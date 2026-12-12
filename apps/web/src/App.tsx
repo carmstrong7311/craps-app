@@ -1,6 +1,8 @@
 import { LabScreen } from './lab/LabScreen';
 import { LiveTableScreen } from './live/LiveTableScreen';
 import { Toasts } from './components/Toasts';
+import { HistoryScreen } from './history/HistoryScreen';
+import { SettingsScreen } from './settings/SettingsScreen';
 import { useNav, type Screen } from './state/nav';
 
 const TABS: { id: Screen; label: string; icon: string }[] = [
@@ -34,7 +36,8 @@ export function App() {
       <main className="main">
         {screen === 'lab' && <LabScreen />}
         {screen === 'table' && <LiveTableScreen />}
-        {(screen === 'history' || screen === 'settings') && <div className="page faint">Coming soon.</div>}
+        {screen === 'history' && <HistoryScreen />}
+        {screen === 'settings' && <SettingsScreen />}
       </main>
       <Toasts />
     </div>

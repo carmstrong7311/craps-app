@@ -122,3 +122,13 @@ CI (`.github/workflows/ci.yml`) runs lint, type-check, unit tests and the Playwr
 - **"Best on these dice"** lists every seat tied for the top P/L.
 - **"Run this in the Lab"** copies the session's rules, its AI strategies (first four) and its seed. The seed drives the Lab's single-session trace (the same dice, for 10 shooters at the default buy-in) and is the base seed for the distribution. It is disabled for manual-dice sessions, which have no seed.
 - **Playwright** runs on desktop Chrome and an emulated iPhone 15 Pro in landscape (Chromium engine; WebKit is not installed in this environment).
+
+### Milestone 6 (history and settings)
+
+- **Storage layer.** `src/platform/storage.ts` defines `AppStorage` (key/value items plus a sessions store). The web build uses IndexedDB through `idb`; an in-memory fallback covers browsers without IndexedDB. The iOS build swaps in a Capacitor implementation (milestone 7).
+- **What is saved.** Settings (rules, sound, haptics, auto-round, AI chips), the wallet, the AI line-up, the day of the last free refill, and every finished session that had at least one roll: date, rules, dice mode and seed, every roll's dice, every seat (strategy, buy-in, exit rules, P/L series, summary) and every seat's result on every roll. Manual-dice sessions keep their rolls in the log.
+- **Closing mid-session.** Chips at the table are tracked as they change; if the app closes mid-session they go back to the wallet on the next launch. The unfinished session itself is not saved.
+- **Replay** steps through the stored log (dice, puck, each player's P/L, the chart up to that roll). It doesn't re-run the engine, so it shows exactly what happened, including your manual bets.
+- **Free daily refill** tops your chips (wallet plus chips at the table) back up to $10,000 once per local calendar day, only when you're below that. It is on the start panel when you can't cover the table minimum, and in Settings. Milestone 8 adds an optional rewarded-ad refill alongside it; the free one stays.
+- **Settings changes during a session** apply from the next session; the running table keeps the rules it started with.
+- **Boot.** The app waits for saved data (at most 1.5 s) before first render so the wallet can't be used before it's loaded.
