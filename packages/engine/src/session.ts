@@ -1,6 +1,8 @@
 import { Hand } from './hand';
 import { mulberry32, sessionSeed } from './rng';
 import { initSession, initShooter, type Strategy } from './strategy';
+import { withDefaults, type TableRules } from './rules';
+import { scaledMinStart, strategyView } from './scaling';
 import { r2 } from './tables';
 
 export interface SessionConfig {
@@ -10,6 +12,8 @@ export interface SessionConfig {
   stopLoss?: number;
   /** Exit when realized P&L ≥ winGoal (0/undefined = off). */
   winGoal?: number;
+  /** Table rules (defaults when omitted). Strategies are scaled to `tableMin`. */
+  rules?: Partial<TableRules>;
 }
 
 export type ExitReason = 'goal' | 'stop' | null;
@@ -67,18 +71,21 @@ export function runSession(strat: Strategy, rng: () => number, cfg: SessionConfi
     busted = false,
     exit: ExitReason = null;
   const { stopAt, goalAt } = exitBounds(cfg);
+  const rules = withDefaults(cfg.rules);
+  const minStart = scaledMinStart(strat, rules);
   const ss = initSession(strat);
   for (let i = 0; i < cfg.shooters && !exit; i++) {
-    if (bank < strat.minStart) {
+    if (bank < minStart) {
       busted = true;
       break;
     }
-    const h = new Hand(bank, rng);
+    const h = new Hand(bank, rng, { rules });
+    const v = strategyView(h, rules);
     const st = initShooter(strat, ss);
     while (!h.over) {
-      strat.beforeRoll?.(h, st, ss);
+      strat.beforeRoll?.(v, st, ss);
       h.roll();
-      strat.afterRoll?.(h, st, ss);
+      strat.afterRoll?.(v, st, ss);
       const cur = r2(bank - cfg.bankroll + h.pnl);
       if (cur <= stopAt || cur >= goalAt) {
         exit = cur >= goalAt ? 'goal' : 'stop';
@@ -106,20 +113,23 @@ export function runSessionTrace(strat: Strategy, cfg: SessionConfig & { seed: nu
     shooters = 0,
     exit: ExitReason = null;
   const { stopAt, goalAt } = exitBounds(cfg);
+  const rules = withDefaults(cfg.rules);
+  const minStart = scaledMinStart(strat, rules);
   const points: TracePoint[] = [{ roll: 0, pnl: 0, shooter: 0, dice: null, sevenOut: false }];
   let roll = 0;
   const ss = initSession(strat);
   for (let i = 0; i < cfg.shooters && !exit; i++) {
-    if (bank < strat.minStart) {
+    if (bank < minStart) {
       busted = true;
       break;
     }
-    const h = new Hand(bank, rng);
+    const h = new Hand(bank, rng, { rules });
+    const v = strategyView(h, rules);
     const st = initShooter(strat, ss);
     while (!h.over) {
-      strat.beforeRoll?.(h, st, ss);
+      strat.beforeRoll?.(v, st, ss);
       h.roll();
-      strat.afterRoll?.(h, st, ss);
+      strat.afterRoll?.(v, st, ss);
       roll++;
       const cur = r2(base + h.pnl);
       points.push({ roll, pnl: cur, shooter: i + 1, dice: h.last!.s, sevenOut: h.sevenOut });

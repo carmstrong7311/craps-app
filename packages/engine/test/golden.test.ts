@@ -4,7 +4,7 @@
 // Keep these tests forever.
 import { describe, expect, it } from 'vitest';
 import golden from './golden/golden.json';
-import { STRATEGIES, runSessionTrace, simulate, summarize } from '../src';
+import { PROTOTYPE_RULES, STRATEGIES, runSessionTrace, simulate, summarize } from '../src';
 
 interface GoldenSeed {
   seed: number;
@@ -34,7 +34,8 @@ const configs = (golden as unknown as { configs: GoldenConfig[] }).configs;
 describe('golden outputs match the original prototype engine', () => {
   it('covers all 28 strategies', () => {
     expect(STRATEGIES).toHaveLength(28);
-    for (const c of configs) expect(Object.keys(c.results).sort()).toEqual(STRATEGIES.map((s) => s.id).sort());
+    for (const c of configs)
+      expect(Object.keys(c.results).sort()).toEqual(STRATEGIES.map((s) => s.id).sort());
   });
 
   for (const c of configs) {
@@ -49,6 +50,8 @@ describe('golden outputs match the original prototype engine', () => {
               shooters: c.shooters,
               stopLoss: c.stopLoss,
               winGoal: c.winGoal,
+              // The prototype had no table maximum.
+              rules: PROTOTYPE_RULES,
             };
             const sim = simulate(strat, cfg);
             expect(sim).toEqual(g.sim);

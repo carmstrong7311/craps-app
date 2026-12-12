@@ -11,12 +11,12 @@ A play-money craps app that ships as a web app and an iOS App Store app from one
 
 ## Repository layout
 
-| Path | What it is |
-| --- | --- |
-| `packages/engine` | Pure TypeScript simulation engine and strategy library. No DOM, no React; runs in Node and the browser. |
-| `packages/engine/test/fixtures/original-engine.cjs` | The prototype's engine, extracted verbatim (`pnpm --filter @craps/engine extract-original`). |
-| `packages/engine/test/golden/golden.json` | Golden outputs recorded from the original engine (`pnpm --filter @craps/engine golden`). |
-| `craps-dashboard.html` | The original prototype. |
+| Path                                                | What it is                                                                                              |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `packages/engine`                                   | Pure TypeScript simulation engine and strategy library. No DOM, no React; runs in Node and the browser. |
+| `packages/engine/test/fixtures/original-engine.cjs` | The prototype's engine, extracted verbatim (`pnpm --filter @craps/engine extract-original`).            |
+| `packages/engine/test/golden/golden.json`           | Golden outputs recorded from the original engine (`pnpm --filter @craps/engine golden`).                |
+| `craps-dashboard.html`                              | The original prototype.                                                                                 |
 
 ## Requirements
 
@@ -59,3 +59,19 @@ CI (`.github/workflows/ci.yml`) runs lint, type-check and tests on every pull re
 - **Buy-bet payout fix.** The prototype paid every buy bet 2:1 less commission. That is only correct on 4/10, and the built-in strategies only buy 4/10, so golden outputs are unchanged. The port pays true odds (2:1, 3:2, 6:5) less commission, so a human buying the 5 is paid correctly.
 - **Engine consumed as TypeScript source.** `@craps/engine` exports `src/index.ts` directly; Vite and Vitest compile it. `pnpm build` also emits `dist/` for Node consumers.
 - **Strategy typing.** Each strategy is written with `defineStrategy<SessionState, ShooterState>()` so its state is fully typed; the registry stores a type-erased `Strategy`.
+
+### Milestone 2 (dice, table, rules, props, scaling)
+
+- **Engine API.** `Hand.resolve(d1, d2)` applies a throw; `Hand.roll()` is `resolve(...dice.next())`. `DiceSource` implementations: `SeededDice` (identical sequence to the prototype), `ManualDice`, `ScriptedDice`. `Table` owns the dice, phase, shooter count and seats.
+- **Table max.** The brief says "1000x min / $5,000 per bet"; read as `tableMax = 1000 × tableMin` (that is $5,000 at a $5 table, $25,000 at $25). `TableRules.tableMax` can override it (`null` = 1000× min). The prototype had **no** table max (one `happy_days` session presses the 8 to $27,738), so the golden tests run under `PROTOTYPE_RULES` (defaults with `tableMax: Infinity`). Under default rules a strategy press past the max is refused, just like a press it can't afford.
+- **Lay-odds limit.** Lay odds may _win_ up to what the maximum take-odds bet would _pay_ on that number (6× the flat at 3-4-5x). This is more generous than many casinos (which cap the lay at 6× the flat), but it is what the built-in `dp_max` strategy assumes ("lay to win $150"), so it keeps that strategy legal at default rules.
+- **Units.** Human seats validate legal units strictly (place 6/8 in $6, 4/5/9/10 in $5, whole dollars elsewhere, horn in $4, C&E in $2). Simulator and AI seats skip the unit check (`strictUnits: false`) because the built-in `lay_to_pay` presses the 5/9 to $108, as the prototype did. All other validation (phase, flat-before-odds, table min/max, odds limits, funds) applies to everyone.
+- **Bet minimums.** Line, come, field, place, buy and lay bets need the table minimum; hardways and one-roll propositions need `propMin` ($1); odds have no minimum.
+- **Pass/Don't Pass only on the come-out; Come/Don't Come only with a point on.** No put bets in v1.
+- **Contract bets.** Pass flats with a point and traveled come flats cannot be taken down. Don't bets, odds, place/buy/lay/hard and one-roll bets can.
+- **Horn and C&E payouts.** Horn is resolved as four equal quarters (the winning quarter is paid 30:1 on 2/12 or 15:1 on 3/11, the other three lose): net 27:4 and 3:1 on the whole bet. C&E pays 3:1 on craps and 7:1 on 11 on the whole bet, as specified.
+- **Scaling.** For `tableMin ≠ $25`, AI seats (and the Lab) see a `ScaledHand`: amounts the strategy writes are multiplied by `k = tableMin / 25` and rounded **down** to the bet's legal unit (place 6/8 $6, 4/5/9/10 $5; buy and take odds so they pay evenly: $1 on 4/10, $2 on 5/9, $5 on 6/8; lay and lay odds so the win is whole: $2/$3/$6; horn $4, C&E $2; else $1), but never below that bet's minimum. Amounts the strategy reads are divided by `k`, so its own logic (e.g. "if bankroll ≥ $25") is unchanged. A press is scaled as a new total (current + add) rounded down. At $25 the real hand is used directly.
+- **Seven-out at the Live Table.** AI seats take every remaining bet down between shooters, exactly as `runSession` does (needed for P/L parity). The human seat keeps surviving bets (lays, for example) on the felt for the next shooter.
+- **500-roll shooter cap.** `runSession` stops a shooter after 500 rolls (a safety valve from the prototype). The Live Table has no cap; a 500-roll shooter is astronomically unlikely.
+- **AI exits.** A seat that hits its stop-loss or win goal takes its bets down and sits out with its P/L frozen (status `exited`), mirroring the simulator.
+- **Strategy registry.** `StrategyRegistry` / `strategyRegistry` is the extension point for v2 custom strategies; see [`docs/custom-strategies.md`](docs/custom-strategies.md).
