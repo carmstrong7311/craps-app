@@ -1,0 +1,1772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Craps Strategy Lab — Session Monte Carlo</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+:root{
+  --felt-950:#0A120E; --felt-900:#0D1713; --card:#13221B; --card-2:#16271F;
+  --line:#24382E; --line-2:#2E4638;
+  --ivory:#E8EDE4; --muted:#93A89A; --faint:#5F7568;
+  --gold:#E8B34B; --red:#E4594F; --blue:#64A7E0; --violet:#C08BE8;
+  --win:#5EC88C; --loss:#E4594F;
+}
+html{background:var(--felt-950);}
+body{
+  background:
+    radial-gradient(1200px 600px at 50% -10%, rgba(94,200,140,0.045), transparent 60%),
+    var(--felt-950);
+  color:var(--ivory);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-variant-numeric:tabular-nums;}
+.display{letter-spacing:-0.03em;}
+.eyebrow{letter-spacing:0.22em;font-size:11px;color:var(--faint);text-transform:uppercase;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;}
+.field{background:var(--felt-900);border:1px solid var(--line);border-radius:8px;color:var(--ivory);
+  padding:8px 10px;font-size:14px;width:100%;outline:none;transition:border-color .15s;}
+.field:focus{border-color:var(--line-2);}
+select.field{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' stroke='%2393A89A' stroke-width='1.5' fill='none' stroke-linecap='round'/></svg>");
+  background-repeat:no-repeat;background-position:right 10px center;padding-right:28px;}
+.btn{border-radius:8px;padding:8px 16px;font-size:14px;font-weight:600;transition:all .15s;cursor:pointer;border:1px solid transparent;}
+.btn-primary{background:var(--ivory);color:var(--felt-950);}
+.btn-primary:hover{background:#fff;}
+.btn-ghost{background:transparent;color:var(--muted);border-color:var(--line);}
+.btn-ghost:hover{color:var(--ivory);border-color:var(--line-2);}
+.dot{width:9px;height:9px;border-radius:99px;display:inline-block;flex:none;}
+th,td{white-space:nowrap;}
+tbody tr{border-top:1px solid var(--line);}
+tbody tr:hover{background:rgba(255,255,255,0.02);}
+details summary{cursor:pointer;list-style:none;}
+details summary::-webkit-details-marker{display:none;}
+details summary .chev{transition:transform .2s;}
+details[open] summary .chev{transform:rotate(90deg);}
+#tooltip{pointer-events:none;position:absolute;z-index:20;background:#0B1510;border:1px solid var(--line-2);
+  border-radius:8px;padding:8px 10px;font-size:12px;display:none;box-shadow:0 8px 24px rgba(0,0,0,0.5);}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;}}
+input[type=number]::-webkit-inner-spin-button{opacity:0.4;}
+.pnl-pos{color:var(--win);} .pnl-neg{color:var(--loss);}
+</style>
+</head>
+<body class="min-h-screen">
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+
+  <!-- Header -->
+  <header class="mb-6">
+    <div class="eyebrow mb-2">Session Monte Carlo · $25 Table · $3,000 Buy-in</div>
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <h1 class="display text-3xl sm:text-4xl font-extrabold">Craps Strategy Lab</h1>
+      <div class="mono text-xs text-[color:var(--muted)] flex items-center gap-3">
+        <span>10 shooters / session</span>
+        <span class="text-[color:var(--faint)]">·</span>
+        <span>seed <span id="seedBadge" class="text-[color:var(--ivory)]">—</span></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Controls -->
+  <section class="card p-4 sm:p-5 mb-5">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4" id="slotGrid"></div>
+    <div class="flex flex-wrap items-end gap-3">
+      <div>
+        <label class="eyebrow block mb-1.5" for="nSessions">Sessions</label>
+        <input id="nSessions" type="number" class="field mono !w-28" value="100" min="10" max="20000" step="10">
+      </div>
+      <div>
+        <label class="eyebrow block mb-1.5" for="seedInput">Seed <span class="normal-case tracking-normal">(blank = random)</span></label>
+        <input id="seedInput" type="text" inputmode="numeric" class="field mono !w-36" placeholder="random">
+      </div>
+      <div>
+        <label class="eyebrow block mb-1.5" for="stopLoss">Stop-loss $ <span class="normal-case tracking-normal">(blank = off)</span></label>
+        <input id="stopLoss" type="number" class="field mono !w-28" min="25" step="25" placeholder="off" title="Exit the session when realized P&L reaches this loss. Applies to both charts.">
+      </div>
+      <div>
+        <label class="eyebrow block mb-1.5" for="winGoal">Win goal $ <span class="normal-case tracking-normal">(blank = off)</span></label>
+        <input id="winGoal" type="number" class="field mono !w-28" min="25" step="25" placeholder="off" title="Exit the session when realized P&L reaches this profit. Applies to both charts.">
+      </div>
+      <button id="runBtn" class="btn btn-primary">Run simulation</button>
+      <button id="rerollBtn" class="btn btn-ghost" title="New random seed">Re-roll dice</button>
+      <div class="flex-1"></div>
+      <button id="csvBtn" class="btn btn-ghost">Download CSV</button>
+      <button id="pngBtn" class="btn btn-ghost">Download chart PNG</button>
+    </div>
+    <div id="dupNote" class="mt-2 text-xs text-[color:var(--gold)] hidden"></div>
+  </section>
+
+  <!-- Chart -->
+  <section class="card p-4 sm:p-5 mb-5">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+      <h2 class="display text-lg font-bold">Session P&amp;L distribution</h2>
+      <div id="chartSub" class="mono text-xs text-[color:var(--muted)]"></div>
+    </div>
+    <div id="legend" class="flex flex-wrap gap-x-5 gap-y-1 mb-3 text-sm"></div>
+    <div class="relative">
+      <canvas id="chart" class="w-full" style="height:380px"></canvas>
+      <div id="tooltip" class="mono"></div>
+      <div id="chartEmpty" class="absolute inset-0 hidden items-center justify-center text-sm text-[color:var(--faint)]">Select at least one strategy to run.</div>
+    </div>
+  </section>
+
+  <!-- Single-session trace -->
+  <section class="card p-4 sm:p-5 mb-5">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+      <h2 class="display text-lg font-bold">Single session &middot; roll by roll</h2>
+      <div class="mono text-xs text-[color:var(--muted)]">cumulative realized P&amp;L · session seed <span id="lineSeedBadge" class="text-[color:var(--ivory)]">—</span></div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3 mb-3" id="lineSlotGrid"></div>
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-2 mb-3">
+      <div class="flex items-center rounded-lg border border-[color:var(--line)] overflow-hidden">
+        <button id="modeSingle" class="btn !rounded-none !border-0 !px-3 !py-1.5 text-sm">Single session</button>
+        <button id="modeFan" class="btn !rounded-none !border-0 !px-3 !py-1.5 text-sm">Fan chart</button>
+      </div>
+      <div id="fanNWrap" class="hidden items-center gap-2">
+        <label class="eyebrow" for="fanN">Sessions</label>
+        <input id="fanN" type="number" class="field mono !w-20 !py-1.5" value="100" min="10" max="200" step="10">
+      </div>
+      <div id="lineLegend" class="flex flex-wrap gap-x-5 gap-y-1 text-sm"></div>
+      <div class="flex-1"></div>
+      <button id="lineRerollBtn" class="btn btn-ghost">Re-roll session</button>
+      <button id="linePngBtn" class="btn btn-ghost">Download chart PNG</button>
+    </div>
+    <div id="lineDupNote" class="mb-2 text-xs text-[color:var(--gold)] hidden"></div>
+    <div class="relative">
+      <canvas id="lineChart" class="w-full" style="height:340px"></canvas>
+      <div id="lineTooltip" class="mono" style="pointer-events:none;position:absolute;z-index:20;background:#0B1510;border:1px solid var(--line-2);border-radius:8px;padding:8px 10px;font-size:12px;display:none;box-shadow:0 8px 24px rgba(0,0,0,0.5);"></div>
+      <div id="lineEmpty" class="absolute inset-0 hidden items-center justify-center text-sm text-[color:var(--faint)]">Select at least one strategy to trace.</div>
+    </div>
+  </section>
+
+  <!-- Stats table -->
+  <section class="card p-4 sm:p-5 mb-5">
+    <h2 class="display text-lg font-bold mb-3">Summary statistics</h2>
+    <div class="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+      <table class="w-full text-sm" id="statsTable"></table>
+    </div>
+    <div id="tableFoot" class="hidden mt-3 text-xs text-[color:var(--faint)]">Δ rows are paired on identical dice (common random numbers) against the first selected strategy; ± is one standard error; <span class="font-bold">bold</span> marks |Δ| &gt; 2 SE.</div>
+  </section>
+
+  <!-- Strategy assumptions -->
+  <section class="card p-4 sm:p-5 mb-5">
+    <h2 class="display text-lg font-bold mb-3">Strategy assumptions in this run</h2>
+    <div id="notes" class="space-y-3 text-sm text-[color:var(--muted)]"></div>
+  </section>
+
+  <!-- Methodology -->
+  <details class="card p-4 sm:p-5 mb-8">
+    <summary class="flex items-center gap-2 display text-lg font-bold">
+      <span class="chev text-[color:var(--faint)]">›</span> Methodology &amp; table rules
+    </summary>
+    <div class="mt-4 space-y-4 text-sm text-[color:var(--muted)] leading-relaxed">
+      <div>
+        <div class="eyebrow mb-1">Table rules</div>
+        <p>$25 minimum. Place bets pay 9:5 on 4/10, 7:5 on 5/9, 7:6 on 6/8. Buy and Lay bets charge a 5% commission on wins only (floored, $1 minimum). Odds pay true odds. The Field pays double on 2 and triple on 12. Don't Pass / Don't Come bar the 12 (push). Place, Buy, and Hardway bets are off on the come-out roll unless a strategy explicitly works them; Lay bets are always working. Place, Buy, Lay, and Hardway bets stay up after a win unless the strategy presses or takes them down.</p>
+      </div>
+      <div>
+        <div class="eyebrow mb-1">Simulation rules</div>
+        <p>Every session starts with a $3,000 buy-in as a hard limit — a session busts (and ends early) once the bankroll can no longer fund the strategy's opening bets. Every strategy plays a uniform 10 shooters per session; per-strategy walk-away and stop rules are deliberately ignored so distributions are comparable. Open-ended collect-and-press phases default to pressing every other hit (winnings rolled back in, rounded down to the number's legal unit). All strategies compared under the same seed face <em>identical dice sequences</em> (common random numbers), so head-to-head differences are strategy, not luck.</p>
+      </div>
+      <div>
+        <div class="eyebrow mb-1">House edge</div>
+        <p>Reported house edge is empirical: total net loss divided by total resolved handle (every bet counted each time it is decided; pushes and bets taken down unresolved are excluded). It converges to the theoretical per-decision edge of the bet mix — Pass ≈ 1.41%, Don't Pass ≈ 1.40% ex-pushes — as sessions increase.</p>
+      </div>
+      <div>
+        <div class="eyebrow mb-1">Stop-loss &amp; win goal</div>
+        <p>When set, exits are checked after every roll against cumulative <em>realized</em> P&amp;L; on trigger, all live bets are returned at face value and the session ends. This slightly flatters reality — pass and don't pass flats are contract bets that must ride to resolution — but the distortion is a few dollars at most. Exit rules cannot change expected value; they only reshape the distribution (typically trading a higher win rate for larger conditional losses). The rules apply identically to the histogram, the single-session trace, and the fan chart.</p>
+      </div>
+      <div>
+        <div class="eyebrow mb-1">Fan chart &amp; paired statistics</div>
+        <p>Fan mode traces many sessions per strategy and draws the roll-by-roll median with 25–75th and 10–90th percentile bands (plus individual session paths when a single strategy is selected). Sessions that end early — bust, exit rule, or a short dice sequence — are carried forward flat at their final P&amp;L. In the summary table, the Δ rows compare each strategy to the first selected one <em>pairwise on identical dice</em> (common random numbers); ± figures are one standard error, and bold marks differences exceeding two standard errors. Paired differences are far more precise than the raw session means, whose own ± one standard error is shown in the mean row.</p>
+      </div>
+      <div>
+        <div class="eyebrow mb-1">Adding a strategy</div>
+        <p>Open this file and append an object to the <span class="mono">STRATEGIES</span> array: <span class="mono">{ id, name, minStart, notes, sessionInit(), shooterInit(ss), beforeRoll(hand, st, ss), afterRoll(hand, st, ss) }</span>. Place bets in <span class="mono">beforeRoll</span>; react to resolutions in <span class="mono">afterRoll</span> via <span class="mono">hand.events</span> and the <span class="mono">hand.justEstablished / justMadePoint / sevenOut</span> flags. It will appear in all four dropdowns automatically.</p>
+      </div>
+    </div>
+  </details>
+
+  <footer class="text-xs text-[color:var(--faint)] pb-6">
+    Simulation for entertainment and analysis. Every strategy shown has a negative expected value — the house edge is the price of the ride.
+  </footer>
+</div>
+
+<script>
+// ============================================================
+// CRAPS SIMULATION CORE — engine, strategy library, statistics
+// ============================================================
+
+// ---- Seeded RNG (mulberry32) ----
+function mulberry32(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+
+const BOX=[4,5,6,8,9,10];
+const PLACE_PAY={4:9/5,5:7/5,6:7/6,8:7/6,9:7/5,10:9/5};
+const ODDS_PAY ={4:2,5:3/2,6:6/5,8:6/5,9:3/2,10:2};
+const LAY_PAY  ={4:1/2,5:2/3,6:5/6,8:5/6,9:2/3,10:1/2};
+const HARD_PAY ={4:7,6:9,8:9,10:7};
+const UNIT     ={4:5,5:5,6:6,8:6,9:5,10:5};
+const SISTER   ={4:10,10:4,5:9,9:5,6:8,8:6};
+const vig=x=>Math.max(1,Math.floor(0.05*x));
+const r2=x=>Math.round(x*100)/100;
+
+// ---- One shooter's hand ----------------------------------------------------
+// Bet types: pass, dontpass, passodds, dpodds, come, dontcome, place, buy,
+// lay, hard, field, yo, boxcars.
+// Conventions: place/buy/hard are OFF on come-out unless bet.working === true.
+// Lay bets are always working. Place/buy/lay/hard bets STAY UP after a win
+// (profit is paid); strategies press or take them down explicitly.
+// Buy & Lay: 5% commission charged on wins only, $1 minimum, floored.
+class Hand{
+  constructor(bankroll,rng){
+    this.bankroll=bankroll;this.rng=rng;
+    this.phase='comeout';this.point=null;
+    this.bets=[];this.events=[];
+    this.over=false;this.rolls=0;this.handle=0;this.pnl=0;this.last=null;
+    this.justEstablished=false;this.justMadePoint=false;this.sevenOut=false;
+  }
+  bet(type,amount,opts={}){
+    amount=r2(amount);
+    if(amount<=0||this.bankroll<amount-1e-9)return null;
+    this.bankroll=r2(this.bankroll-amount);
+    const b=Object.assign({type,amount,live:true},opts);
+    this.bets.push(b);return b;
+  }
+  live(pred){return this.bets.filter(b=>b.live&&(!pred||pred(b)));}
+  takeDown(b){if(!b||!b.live)return 0;b.live=false;this.bankroll=r2(this.bankroll+b.amount);return b.amount;}
+  press(b,add){
+    add=r2(add);
+    if(!b||!b.live||add<=0||this.bankroll<add-1e-9)return false;
+    this.bankroll=r2(this.bankroll-add);b.amount=r2(b.amount+add);return true;
+  }
+  _res(b,result,profit,keep=false){
+    this.handle+=b.amount;
+    if(result==='win'){
+      profit=r2(profit);
+      this.bankroll=r2(this.bankroll+profit+(keep?0:b.amount));
+      this.pnl=r2(this.pnl+profit);
+      if(!keep)b.live=false;
+      this.events.push({bet:b,result:'win',profit});
+    }else{
+      b.live=false;this.pnl=r2(this.pnl-b.amount);
+      this.events.push({bet:b,result:'lose',profit:-b.amount});
+    }
+  }
+  roll(){
+    const r=this.rng;
+    const d1=1+Math.floor(r()*6),d2=1+Math.floor(r()*6),s=d1+d2;
+    this.last={d1,d2,s,hard:d1===d2};this.rolls++;
+    this.events=[];this.justEstablished=false;this.justMadePoint=false;this.sevenOut=false;
+    const co=this.phase==='comeout';
+    for(const b of this.bets){
+      if(!b.live)continue;
+      switch(b.type){
+        case 'field':{
+          let m=null;
+          if(s===2)m=2;else if(s===12)m=3;else if(s===3||s===4||s===9||s===10||s===11)m=1;
+          if(m!==null)this._res(b,'win',b.amount*m);else this._res(b,'lose');
+          break;}
+        case 'yo': s===11?this._res(b,'win',b.amount*15):this._res(b,'lose');break;
+        case 'boxcars': s===12?this._res(b,'win',b.amount*30):this._res(b,'lose');break;
+        case 'pass':
+          if(b.point==null){
+            if(co){
+              if(s===7||s===11)this._res(b,'win',b.amount);
+              else if(s===2||s===3||s===12)this._res(b,'lose');
+              else b.point=s;
+            }
+          }else{
+            if(s===b.point)this._res(b,'win',b.amount);
+            else if(s===7)this._res(b,'lose');
+          }
+          break;
+        case 'dontpass':
+          if(b.point==null){
+            if(co){
+              if(s===7||s===11)this._res(b,'lose');
+              else if(s===2||s===3)this._res(b,'win',b.amount);
+              else if(s===12){this.events.push({bet:b,result:'push',profit:0});}
+              else b.point=s;
+            }
+          }else{
+            if(s===7)this._res(b,'win',b.amount);
+            else if(s===b.point)this._res(b,'lose');
+          }
+          break;
+        case 'passodds':
+          if(s===b.point)this._res(b,'win',b.amount*ODDS_PAY[b.point]);
+          else if(s===7)this._res(b,'lose');
+          break;
+        case 'comeodds':
+          // Odds behind a traveled come bet. Off on the come-out by default:
+          // if the flat resolves on a come-out roll (7 or the number), the
+          // odds are returned to the player with no action.
+          if(co&&!b.working){
+            if(s===7||s===b.num)this.takeDown(b);
+            break;
+          }
+          if(s===b.num)this._res(b,'win',b.amount*ODDS_PAY[b.num]);
+          else if(s===7)this._res(b,'lose');
+          break;
+        case 'dcodds':
+          // Lay odds behind a traveled don't-come bet. Always working.
+          if(s===7)this._res(b,'win',b.amount*LAY_PAY[b.num]);
+          else if(s===b.num)this._res(b,'lose');
+          break;
+        case 'dpodds':
+          if(s===7)this._res(b,'win',b.amount*LAY_PAY[b.point]);
+          else if(s===b.point)this._res(b,'lose');
+          break;
+        case 'comeodds':
+          // Standard convention: come odds are OFF on the come-out roll and are
+          // RETURNED if the flat come bet resolves while the odds are off.
+          if(co&&!b.working){
+            if(s===7||s===b.num){b.live=false;this.bankroll=r2(this.bankroll+b.amount);this.events.push({bet:b,result:'push',profit:0});}
+            break;
+          }
+          if(s===b.num)this._res(b,'win',b.amount*ODDS_PAY[b.num]);
+          else if(s===7)this._res(b,'lose');
+          break;
+        case 'dcodds':
+          // Don't come odds are always working.
+          if(s===7)this._res(b,'win',b.amount*LAY_PAY[b.num]);
+          else if(s===b.num)this._res(b,'lose');
+          break;
+        case 'come':
+          if(b.num==null){
+            if(s===7||s===11)this._res(b,'win',b.amount);
+            else if(s===2||s===3||s===12)this._res(b,'lose');
+            else{b.num=s;this.events.push({bet:b,result:'travel',profit:0});}
+          }else{
+            if(s===b.num)this._res(b,'win',b.amount);
+            else if(s===7)this._res(b,'lose');
+          }
+          break;
+        case 'dontcome':
+          if(b.num==null){
+            if(s===7||s===11)this._res(b,'lose');
+            else if(s===2||s===3)this._res(b,'win',b.amount);
+            else if(s===12){this.events.push({bet:b,result:'push',profit:0});}
+            else{b.num=s;this.events.push({bet:b,result:'travel',profit:0});}
+          }else{
+            if(s===7)this._res(b,'win',b.amount);
+            else if(s===b.num)this._res(b,'lose');
+          }
+          break;
+        case 'place':
+          if(co&&!b.working)break;
+          if(s===b.num)this._res(b,'win',b.amount*PLACE_PAY[b.num],true);
+          else if(s===7)this._res(b,'lose');
+          break;
+        case 'buy':
+          if(co&&!b.working)break;
+          if(s===b.num)this._res(b,'win',b.amount*2-vig(b.amount),true);
+          else if(s===7)this._res(b,'lose');
+          break;
+        case 'lay':
+          if(co&&b.working===false)break;
+          if(s===7){const w=b.amount*LAY_PAY[b.num];this._res(b,'win',w-vig(w),true);}
+          else if(s===b.num)this._res(b,'lose');
+          break;
+        case 'hard':
+          if(co&&!b.working)break;
+          if(s===7)this._res(b,'lose');
+          else if(s===b.num){this.last.hard?this._res(b,'win',b.amount*HARD_PAY[b.num],true):this._res(b,'lose');}
+          break;
+      }
+    }
+    if(co){
+      if(BOX.includes(s)){this.phase='point';this.point=s;this.justEstablished=true;}
+    }else{
+      if(s===7){this.over=true;this.sevenOut=true;}
+      else if(s===this.point){this.phase='comeout';this.point=null;this.justMadePoint=true;}
+    }
+    this.bets=this.bets.filter(b=>b.live);
+  }
+}
+
+// ---- Strategy helpers ------------------------------------------------------
+function placedOn(h,n){return h.live(b=>(b.type==='place'||b.type==='buy')&&b.num===n)[0]||null;}
+function placeAcross(h,spec,exclude=[],working=false){
+  for(const row of spec){
+    const [n,amt,kind]=row;
+    if(exclude.includes(n))continue;
+    if(!placedOn(h,n))h.bet(kind||'place',amt,{num:n,working});
+  }
+}
+function takeAllPlace(h){for(const b of h.live(x=>x.type==='place'||x.type==='buy'))h.takeDown(b);}
+// "Press every other hit": on alternate wins, roll the winnings back into the
+// bet (rounded down to the number's legal unit), otherwise just collect.
+function altPressCollect(h,st,e){
+  const b=e.bet,n=b.num;
+  if(st.alt){const u=UNIT[n];const add=Math.floor(e.profit/u)*u;if(add>0)h.press(b,add);}
+  st.alt=!st.alt;
+}
+
+// ---- Strategy registry -----------------------------------------------------
+// Each strategy: { id, name, minStart, notes,
+//   sessionInit()  -> state persisting across the 10 shooters of a session,
+//   shooterInit(ss)-> state reset for each shooter,
+//   beforeRoll(hand, st, ss)  -> place bets before the dice are thrown,
+//   afterRoll(hand, st, ss)   -> react to resolutions in hand.events,
+//                                and to hand.justEstablished / justMadePoint / sevenOut }
+// To add a new strategy, append an object with this interface to STRATEGIES.
+const STRATEGIES=[
+{
+  id:'pass_only',name:'Pass Line Only',minStart:25,
+  notes:'$25 flat pass line bet on every come-out roll.',
+  beforeRoll(h){if(h.phase==='comeout'&&!h.live(b=>b.type==='pass').length)h.bet('pass',25);}
+},
+{
+  id:'pass_odds',name:'Pass Line + Single Odds',minStart:50,
+  notes:'$25 pass line, $25 single odds behind every point (true-odds payout, fractional cents allowed on 5/9).',
+  beforeRoll(h){
+    if(h.phase==='comeout'){if(!h.live(b=>b.type==='pass').length)h.bet('pass',25);return;}
+    if(h.live(b=>b.type==='pass'&&b.point===h.point).length&&!h.live(b=>b.type==='passodds').length)
+      h.bet('passodds',25,{point:h.point});
+  }
+},
+{
+  id:'pass_max',name:'Pass Line + Max Odds (3-4-5x)',minStart:150,
+  notes:'$25 pass line with full 3-4-5x odds behind every point: $75 on 4/10, $100 on 5/9, $125 on 6/8 — each pays a flat $150 at true odds. The lowest-edge way to play the light side.',
+  beforeRoll(h){
+    if(h.phase==='comeout'){if(!h.live(b=>b.type==='pass').length)h.bet('pass',25);return;}
+    if(h.live(b=>b.type==='pass'&&b.point===h.point).length&&!h.live(b=>b.type==='passodds').length){
+      const amt={4:75,10:75,5:100,9:100,6:125,8:125}[h.point];
+      h.bet('passodds',amt,{point:h.point});
+    }
+  }
+},
+{
+  id:'dp_only',name:"Don't Pass Only",minStart:25,
+  notes:"$25 flat don't pass on every come-out roll. Bar 12 (push).",
+  beforeRoll(h){if(h.phase==='comeout'&&!h.live(b=>b.type==='dontpass').length)h.bet('dontpass',25);}
+},
+{
+  id:'dp_odds',name:"Don't Pass + Single Odds",minStart:75,
+  notes:"$25 don't pass; lays single odds to win $25 behind every point ($50 vs 4/10, $37.50 vs 5/9, $30 vs 6/8).",
+  beforeRoll(h){
+    if(h.phase==='comeout'){if(!h.live(b=>b.type==='dontpass').length)h.bet('dontpass',25);return;}
+    if(h.live(b=>b.type==='dontpass'&&b.point===h.point).length&&!h.live(b=>b.type==='dpodds').length)
+      h.bet('dpodds',25/LAY_PAY[h.point],{point:h.point});
+  }
+},
+{
+  id:'dp_max',name:"Don't Pass + Max Odds (3-4-5x)",minStart:325,
+  notes:"$25 don't pass, laying maximum odds at a 3-4-5x table — lay to win $150 behind every point: $300 vs 4/10, $225 vs 5/9, $180 vs 6/8, all at true odds. Heavy capital at risk per point, near-zero edge on the odds layer.",
+  beforeRoll(h){
+    if(h.phase==='comeout'){if(!h.live(b=>b.type==='dontpass').length)h.bet('dontpass',25);return;}
+    if(h.live(b=>b.type==='dontpass'&&b.point===h.point).length&&!h.live(b=>b.type==='dpodds').length){
+      const amt={4:300,10:300,5:225,9:225,6:180,8:180}[h.point];
+      h.bet('dpodds',amt,{point:h.point});
+    }
+  }
+},
+{
+  id:'molly',name:'3 Point Molly',minStart:50,
+  notes:'$25 pass line + $25 single odds, then $25 come bets with $25 single odds until three points are working (pass point + two come numbers). Every resolved come bet is replaced to hold three points. Come odds are off on the come-out and returned if the flat resolves.',
+  beforeRoll(h){
+    if(h.phase==='comeout'){if(!h.live(b=>b.type==='pass').length)h.bet('pass',25);return;}
+    if(h.live(b=>b.type==='pass'&&b.point===h.point).length&&!h.live(b=>b.type==='passodds').length)
+      h.bet('passodds',25,{point:h.point});
+    const pts=(h.live(b=>b.type==='pass'&&b.point===h.point).length?1:0)+h.live(b=>b.type==='come'&&b.num!=null).length;
+    if(pts<3&&!h.live(b=>b.type==='come'&&b.num==null).length)h.bet('come',25);
+  },
+  afterRoll(h){
+    for(const e of h.events)
+      if(e.bet.type==='come'&&e.result==='travel'&&!h.live(b=>b.type==='comeodds'&&b.num===e.bet.num).length)
+        h.bet('comeodds',25,{num:e.bet.num,working:false});
+    // sweep orphaned come odds whose flat has resolved mid-point
+    for(const o of h.live(b=>b.type==='comeodds'))
+      if(!h.live(b=>b.type==='come'&&b.num===o.num).length)h.takeDown(o);
+  }
+},
+{
+  id:'dolly',name:'3 Point Dolly',minStart:75,
+  notes:"Dark-side mirror of the Molly: $25 don't pass + single lay odds, then $25 don't come bets with single lay odds (laid to win $25) until three dark points are working. A DC knocked down by its number is replaced. Lay odds are always working.",
+  beforeRoll(h){
+    if(h.phase==='comeout'){if(!h.live(b=>b.type==='dontpass').length)h.bet('dontpass',25);return;}
+    if(h.live(b=>b.type==='dontpass'&&b.point===h.point).length&&!h.live(b=>b.type==='dpodds').length)
+      h.bet('dpodds',25/LAY_PAY[h.point],{point:h.point});
+    const pts=(h.live(b=>b.type==='dontpass'&&b.point===h.point).length?1:0)+h.live(b=>b.type==='dontcome'&&b.num!=null).length;
+    if(pts<3&&!h.live(b=>b.type==='dontcome'&&b.num==null).length)h.bet('dontcome',25);
+  },
+  afterRoll(h){
+    for(const e of h.events)
+      if(e.bet.type==='dontcome'&&e.result==='travel'&&!h.live(b=>b.type==='dcodds'&&b.num===e.bet.num).length)
+        h.bet('dcodds',25/LAY_PAY[e.bet.num],{num:e.bet.num});
+    for(const o of h.live(b=>b.type==='dcodds'))
+      if(!h.live(b=>b.type==='dontcome'&&b.num===o.num).length)h.takeDown(o);
+  }
+},
+{
+  id:'iron_cross',name:'Iron Cross',minStart:110,
+  notes:'After the point: place the 5 for $25 and the 6 and 8 for $30 each, plus a $25 Field replaced on every roll — every number except 7 pays something. Collect every hit; place bets and the Field pause on the come-out. The hit rate is the highest on the table; the 7 takes it all back.',
+  shooterInit(){return{on:false};},
+  afterRoll(h,st){
+    if(h.over)return;
+    if(h.justEstablished&&!st.on){
+      placeAcross(h,[[5,25],[6,30],[8,30]]);
+      st.on=true;
+    }
+    if(h.phase==='point'&&st.on&&!h.live(b=>b.type==='field').length)h.bet('field',25);
+  }
+},
+{
+  id:'arnold',name:'The Arnold',minStart:125,
+  notes:'$25 pass line; $100 Don\'t Come after the point; then $25 Come bets every roll while the DC is up. DC replaced at $100 whenever it falls.',
+  beforeRoll(h){
+    if(h.phase==='comeout'){if(!h.live(b=>b.type==='pass').length)h.bet('pass',25);return;}
+    const dc=h.live(b=>b.type==='dontcome');
+    if(!dc.length){h.bet('dontcome',100);return;}
+    if(dc.some(b=>b.num!=null)&&!h.live(b=>b.type==='come'&&b.num==null).length)h.bet('come',25);
+  }
+},
+{
+  id:'bruce',name:"Bruce's Back Wall",minStart:210,
+  notes:'$25 don\'t pass + $30 lay on all six box numbers + $2 Yo + $1 Boxcars on the come-out. On a point: lays come down, DP lay odds go up ($60 vs 6/8, $90 vs 5/9, $120 vs 4/10). 5% commission on lay wins.',
+  beforeRoll(h){
+    if(h.phase!=='comeout')return;
+    if(!h.live(b=>b.type==='dontpass').length)h.bet('dontpass',25);
+    for(const n of BOX)if(!h.live(b=>b.type==='lay'&&b.num===n).length)h.bet('lay',30,{num:n});
+    if(!h.live(b=>b.type==='yo').length)h.bet('yo',2);
+    if(!h.live(b=>b.type==='boxcars').length)h.bet('boxcars',1);
+  },
+  afterRoll(h){
+    if(!h.justEstablished)return;
+    for(const b of h.live(x=>x.type==='lay'))h.takeDown(b);
+    if(h.live(b=>b.type==='dontpass'&&b.point===h.point).length){
+      const amt={6:60,8:60,5:90,9:90,4:120,10:120}[h.point];
+      h.bet('dpodds',amt,{point:h.point});
+    }
+  }
+},
+{
+  id:'ds_atm',name:'Dark Side ATM',minStart:200,
+  notes:'$200 don\'t pass with a 1.5x loss-chase ladder (rounded to $5), stepping back down after wins. On a point: $160 across (4/10 bought, incl. the point) + a continuously replaced $25 Field. Everything comes down when the point hits.',
+  sessionInit(){return{dp:200};},
+  beforeRoll(h,st,ss){
+    if(h.phase==='comeout'&&!h.live(b=>b.type==='dontpass').length){
+      const amt=Math.min(ss.dp,Math.floor(h.bankroll/5)*5);
+      if(amt>=25)h.bet('dontpass',amt);
+    }
+  },
+  afterRoll(h,st,ss){
+    for(const e of h.events){
+      if(e.bet.type!=='dontpass')continue;
+      if(e.result==='win')ss.dp=Math.max(200,Math.round(ss.dp/1.5/5)*5);
+      else if(e.result==='lose')ss.dp=Math.round(ss.dp*1.5/5)*5;
+    }
+    if(h.justEstablished){
+      placeAcross(h,[[4,25,'buy'],[5,25],[6,30],[8,30],[9,25],[10,25,'buy']]);
+      h.bet('field',25);
+    }else if(h.phase==='point'&&!h.over){
+      const f=h.events.find(e=>e.bet.type==='field');
+      if(f&&(f.result==='win'||(f.result==='lose'&&[5,6,8].includes(h.last.s))))h.bet('field',25);
+    }
+    if(h.justMadePoint){
+      takeAllPlace(h);
+      for(const b of h.live(x=>x.type==='field'))h.takeDown(b);
+    }
+  }
+},
+{
+  id:'ds_atm_light',name:'Dark Side ATM Light',minStart:200,
+  notes:'Dark Side ATM without the loss-chase: a flat $200 don\'t pass, replaced at the same size whenever it is knocked off. On a point: $160 across (4/10 bought, incl. the point) + a continuously replaced $25 Field. Everything comes down when the point hits.',
+  beforeRoll(h){
+    if(h.phase==='comeout'&&!h.live(b=>b.type==='dontpass').length){
+      const amt=Math.min(200,Math.floor(h.bankroll/5)*5);
+      if(amt>=25)h.bet('dontpass',amt);
+    }
+  },
+  afterRoll(h){
+    if(h.justEstablished){
+      placeAcross(h,[[4,25,'buy'],[5,25],[6,30],[8,30],[9,25],[10,25,'buy']]);
+      h.bet('field',25);
+    }else if(h.phase==='point'&&!h.over){
+      const f=h.events.find(e=>e.bet.type==='field');
+      if(f&&(f.result==='win'||(f.result==='lose'&&[5,6,8].includes(h.last.s))))h.bet('field',25);
+    }
+    if(h.justMadePoint){
+      takeAllPlace(h);
+      for(const b of h.live(x=>x.type==='field'))h.takeDown(b);
+    }
+  }
+},
+{
+  id:'double_lux',name:'Double-Lux Slide',minStart:202,
+  notes:'$202 across after the point ($25 4/10, $40 5/9, $36 6/8). First hit on each number power-presses it ($75 / $100 / $84); a hit on any pressed number regresses everything to $160 across (adjusted for the $25 minimum). Press-every-other-hit from there.',
+  shooterInit(){return{stage:'wait',pressed:{},alt:false};},
+  afterRoll(h,st){
+    if(h.justEstablished&&st.stage==='wait'){
+      placeAcross(h,[[4,25],[5,40],[6,36],[8,36],[9,40],[10,25]]);
+      st.stage='initial';
+    }
+    for(const e of h.events){
+      if(e.result!=='win'||e.bet.type!=='place'||!e.bet.live)continue;
+      const n=e.bet.num,b=e.bet;
+      if(st.stage==='initial'){
+        if(!st.pressed[n]){
+          const t={4:75,10:75,5:100,9:100,6:84,8:84}[n];
+          if(h.press(b,t-b.amount))st.pressed[n]=true;
+        }else{
+          takeAllPlace(h);
+          placeAcross(h,[[4,25],[5,25],[6,30],[8,30],[9,25],[10,25]]);
+          st.stage='regressed';st.alt=false;break;
+        }
+      }else if(st.stage==='regressed'){
+        altPressCollect(h,st,e);
+      }
+    }
+  }
+},
+{
+  id:'gcgm',name:'Green Chip Gold Mine',minStart:160,
+  notes:'Scaled to a $25 game: $160 across after the point (4/10 bought at $25, 5/9 placed $25, 6/8 placed $30). First hit presses 5/9 to $35 and 6/8 to $42 so every subsequent hit pays ~$49; then collect every hit. (Pass-line-when-shooting variant omitted.)',
+  shooterInit(){return{stage:'wait'};},
+  afterRoll(h,st){
+    if(h.justEstablished&&st.stage==='wait'){
+      placeAcross(h,[[4,25,'buy'],[5,25],[6,30],[8,30],[9,25],[10,25,'buy']]);
+      st.stage='on';
+    }
+    for(const e of h.events){
+      if(e.result!=='win'||!e.bet.live)continue;
+      const b=e.bet,n=b.num;
+      if(b.type==='place'&&(n===5||n===9)&&b.amount<35)h.press(b,35-b.amount);
+      else if(b.type==='place'&&(n===6||n===8)&&b.amount<42)h.press(b,42-b.amount);
+    }
+  }
+},
+{
+  id:'happy_days',name:'Happy Days',minStart:225,
+  notes:'$25 don\'t pass; on a point, $100 lay against the 4 (or 10 if 4 is the point) + $100 Don\'t Come. When the DC travels the lay comes down and the open numbers (excluding point & DC number) get $25/$30 place bets. Press every other hit; DC replaced at $100 when it falls; places work on the come-out while a DC is up.',
+  shooterInit(){return{alt:false};},
+  beforeRoll(h){if(h.phase==='comeout'&&!h.live(b=>b.type==='dontpass').length)h.bet('dontpass',25);},
+  afterRoll(h,st){
+    if(h.over)return;
+    if(h.justEstablished&&!h.live(b=>b.type==='dontcome').length){
+      const layN=h.point===4?10:4;
+      if(!h.live(b=>b.type==='lay').length)h.bet('lay',100,{num:layN});
+      h.bet('dontcome',100);
+    }
+    for(const e of h.events){
+      if(e.bet.type==='dontcome'){
+        if(e.result==='travel'){
+          for(const b of h.live(x=>x.type==='lay'))h.takeDown(b);
+          const dcn=e.bet.num;
+          const pl=placedOn(h,dcn);if(pl)h.takeDown(pl);
+          placeAcross(h,[[4,25],[5,25],[6,30],[8,30],[9,25],[10,25]],[h.point,dcn]);
+        }else if(e.result==='lose'&&e.bet.num!=null&&h.phase==='point'){
+          h.bet('dontcome',100);
+        }
+      }
+      if(e.result==='win'&&e.bet.type==='place'&&e.bet.live)altPressCollect(h,st,e);
+    }
+    if(h.justMadePoint){
+      const on=h.live(b=>b.type==='dontcome'&&b.num!=null).length>0;
+      for(const b of h.live(x=>x.type==='place'))b.working=on;
+    }
+  }
+},
+{
+  id:'hedgehog',name:'The Hedgehog',minStart:50,
+  notes:'$25 units: pass line, then alternating Don\'t Come and Come bets on every point-phase roll. A bet that resolves before traveling is re-made until it travels. No odds.',
+  shooterInit(){return{next:'dontcome',pending:null};},
+  beforeRoll(h,st){
+    if(h.phase==='comeout'){if(!h.live(b=>b.type==='pass').length)h.bet('pass',25);return;}
+    if(!st.pending)st.pending=h.bet(st.next,25);
+  },
+  afterRoll(h,st){
+    if(!st.pending)return;
+    const e=h.events.find(x=>x.bet===st.pending);
+    if(e&&e.result!=='push'){
+      if(e.result==='travel')st.next=(st.next==='dontcome')?'come':'dontcome';
+      st.pending=null;
+    }
+  }
+},
+{
+  id:'lay_to_pay',name:'Lay to Pay',minStart:198,
+  notes:'Scaled 3x for a $25 game: lay $45 vs 5/9 and $54 vs 6/8, working on the come-out ($150 on a come-out 7). On a point, lays convert to place bets. Pair-press to $75/$90 on a first hit (solo power press to $108/$126 if the sister is the point); a hit on a pressed number regresses to $192 across, then press every other hit. Fresh restart if the point hits before any place hit.',
+  shooterInit(){return{stage:'lays',pressed:{},hits:0,alt:false};},
+  beforeRoll(h,st){
+    if(h.phase==='comeout'&&st.stage==='lays')
+      for(const [n,a] of [[5,45],[9,45],[6,54],[8,54]])
+        if(!h.live(b=>b.type==='lay'&&b.num===n).length)h.bet('lay',a,{num:n});
+  },
+  afterRoll(h,st){
+    if(h.over)return;
+    if(h.justEstablished&&st.stage==='lays'){
+      for(const b of h.live(x=>x.type==='lay')){const n=b.num,a=b.amount;h.takeDown(b);h.bet('place',a,{num:n,working:false});}
+      st.stage='places';st.hits=0;st.pressed={};
+    }
+    for(const e of h.events){
+      if(e.result!=='win'||e.bet.type!=='place'||!e.bet.live)continue;
+      const n=e.bet.num,b=e.bet;
+      if(st.stage==='places'){
+        st.hits++;
+        if(!st.pressed[n]){
+          const sis=SISTER[n],sb=placedOn(h,sis);
+          if(sb&&!st.pressed[sis]){
+            const t=(n===5||n===9)?75:90;
+            h.press(b,t-b.amount);h.press(sb,t-sb.amount);
+            st.pressed[n]=true;st.pressed[sis]=true;
+          }else{
+            const t=(n===5||n===9)?108:126;
+            h.press(b,t-b.amount);st.pressed[n]=true;
+          }
+        }else{
+          takeAllPlace(h);
+          placeAcross(h,[[4,30],[5,30],[6,36],[8,36],[9,30],[10,30]]);
+          st.stage='regressed';st.alt=false;break;
+        }
+      }else if(st.stage==='regressed'){
+        altPressCollect(h,st,e);
+      }
+    }
+    if(h.justMadePoint&&st.stage==='places'&&st.hits===0){
+      takeAllPlace(h);st.stage='lays';st.pressed={};
+    }
+  }
+},
+{
+  id:'big_swing',name:'One Big Swing',minStart:860,
+  notes:'$860 across after the point (4/10 bought at $100, 5/9 $150, 6/8 $180). First hit anywhere regresses everything to $204 across ($25/$35/$42); collect every hit from there. Uniform 10-shooter sessions (the strategy\'s own 3-shooter bankroll note is superseded by the $3,000 buy-in rule).',
+  shooterInit(){return{stage:'wait'};},
+  afterRoll(h,st){
+    if(h.justEstablished&&st.stage==='wait'){
+      placeAcross(h,[[4,100,'buy'],[5,150],[6,180],[8,180],[9,150],[10,100,'buy']]);
+      st.stage='swing';
+    }
+    if(st.stage==='swing'){
+      const w=h.events.find(e=>e.result==='win'&&(e.bet.type==='place'||e.bet.type==='buy'));
+      if(w){
+        takeAllPlace(h);
+        placeAcross(h,[[4,25],[5,35],[6,42],[8,42],[9,35],[10,25]]);
+        st.stage='collect';
+      }
+    }
+  }
+},
+{
+  id:'retirement',name:'Retirement Plan',minStart:150,
+  notes:'$150 Don\'t Come after the point; when it travels, $25/$30 place bets cover every other box number plus a one-roll $25 Field. First place hit takes everything down and places the DC number big enough to win >$150 ($100 / $125 / $132) as a hedge against the DC. Restarts after each resolution. Bets work on the come-out. The walk-away-at-+$100 rule is superseded by uniform 10-shooter sessions.',
+  shooterInit(){return{stage:'wait',dcn:null};},
+  beforeRoll(h,st){
+    if(h.phase==='point'&&st.stage==='wait'&&h.bet('dontcome',150))st.stage='dc';
+  },
+  afterRoll(h,st){
+    if(h.over)return;
+    for(const e of h.events){
+      if(e.bet.type!=='dontcome')continue;
+      if(e.result==='travel'){
+        st.dcn=e.bet.num;
+        placeAcross(h,[[4,25],[5,25],[6,30],[8,30],[9,25],[10,25]],[st.dcn]);
+        h.bet('field',25);
+        st.stage='placed';
+      }else if(e.result==='lose'){
+        if(e.bet.num!=null&&st.stage==='placed'){
+          takeAllPlace(h);
+          for(const b of h.live(x=>x.type==='field'))h.takeDown(b);
+          st.stage='wait';st.dcn=null;
+        }else if(e.bet.num==null){
+          st.stage='wait';
+        }
+      }
+    }
+    if(st.stage==='placed'){
+      const w=h.events.find(e=>e.result==='win'&&e.bet.type==='place');
+      if(w){
+        takeAllPlace(h);
+        for(const b of h.live(x=>x.type==='field'))h.takeDown(b);
+        const amt={4:100,10:100,5:125,9:125,6:132,8:132}[st.dcn];
+        h.bet('place',amt,{num:st.dcn,working:false});
+        st.stage='target';
+      }
+    }else if(st.stage==='target'){
+      const w=h.events.find(e=>e.result==='win'&&e.bet.type==='place'&&e.bet.num===st.dcn);
+      if(w){h.takeDown(w.bet);st.stage='wait';st.dcn=null;}
+    }
+    if(h.justMadePoint)for(const b of h.live(x=>x.type==='place'))b.working=true;
+  }
+},
+{
+  id:'sisters',name:'Split the Sisters',minStart:240,
+  notes:'Scaled to a $25 game: $220 inside after the point (2x minimum: $50 on 5/9, $60 on 6/8) + $10 Hard 4 and Hard 10. First hit: take that number down and split the sister bet across both. Second hit: regress to $110 inside ($25/$30), then press every other hit. A hardway hit splits the hards to $5 each and counts as one of the two setup hits.',
+  shooterInit(){return{stage:'wait',hits:0,alt:false};},
+  afterRoll(h,st){
+    if(h.over)return;
+    if(h.justEstablished&&st.stage==='wait'){
+      placeAcross(h,[[5,50],[6,60],[8,60],[9,50]]);
+      h.bet('hard',10,{num:4});h.bet('hard',10,{num:10});
+      st.stage='initial';
+    }
+    for(const e of h.events){
+      if(e.result!=='win')continue;
+      if(e.bet.type==='hard'&&st.stage==='initial'){
+        st.hits++;
+        for(const hb of h.live(x=>x.type==='hard'))h.takeDown(hb);
+        h.bet('hard',5,{num:4});h.bet('hard',5,{num:10});
+      }else if(e.bet.type==='place'&&e.bet.live){
+        const n=e.bet.num,b=e.bet;
+        if(st.stage==='initial'){
+          st.hits++;
+          if(st.hits===1){
+            const sis=SISTER[n];
+            h.takeDown(b);
+            const sb=placedOn(h,sis);
+            if(sb){const half=sb.amount/2;h.takeDown(sb);h.bet('place',half,{num:n});h.bet('place',half,{num:sis});}
+          }else{
+            takeAllPlace(h);
+            placeAcross(h,[[5,25],[6,30],[8,30],[9,25]]);
+            st.stage='regressed';st.alt=false;
+          }
+        }else if(st.stage==='regressed'){
+          altPressCollect(h,st,e);
+        }
+      }
+    }
+  }
+},
+{
+  id:'wheezy',name:'The Wheezy',minStart:110,
+  notes:'$30 don\'t pass; on a point, place the 4 and 10 for $25 each (adjusted up from $15 for the $25 minimum) and lay $30 DP odds when the point isn\'t 4/10. First 4/10 hit takes that place bet and the odds down; the second hit takes the last place bet down; the DP rides to resolution. Restarts each point cycle.',
+  shooterInit(){return{cyc:null};},
+  beforeRoll(h){if(h.phase==='comeout'&&!h.live(b=>b.type==='dontpass').length)h.bet('dontpass',30);},
+  afterRoll(h,st){
+    if(h.over)return;
+    if(h.justEstablished){
+      st.cyc={firstHit:false};
+      if(!placedOn(h,4))h.bet('place',25,{num:4,working:false});
+      if(!placedOn(h,10))h.bet('place',25,{num:10,working:false});
+      if(h.point!==4&&h.point!==10&&h.live(b=>b.type==='dontpass'&&b.point===h.point).length)
+        h.bet('dpodds',30,{point:h.point});
+    }
+    if(st.cyc){
+      const w=h.events.find(e=>e.result==='win'&&e.bet.type==='place'&&e.bet.live);
+      if(w){
+        h.takeDown(w.bet);
+        if(!st.cyc.firstHit){
+          st.cyc.firstHit=true;
+          for(const o of h.live(x=>x.type==='dpodds'))h.takeDown(o);
+        }
+      }
+    }
+    if(h.justMadePoint){takeAllPlace(h);st.cyc=null;}
+  }
+},
+{
+  id:'dallas',name:'Dallas Drawdown',minStart:640,
+  notes:'Scaled 2.5x for a $25 game: $640 across immediately, WORKING on the come-out ($100 on 4/5/9/10, $120 on 6/8, placed as written — buying the 4/10 would improve it slightly). First hit regresses by half to $320 across; second hit regresses to the table minimum, $160 across. Press every other hit from there. The color-up-after-3-runs walk-away rule is superseded by uniform 10-shooter sessions. A cold shooter before the first hit costs the full $640.',
+  shooterInit(){return{stage:0,alt:false};},
+  beforeRoll(h,st){
+    if(st.stage===0&&!h.live(b=>b.type==='place').length)
+      placeAcross(h,[[4,100],[5,100],[6,120],[8,120],[9,100],[10,100]],[],true);
+  },
+  afterRoll(h,st){
+    if(h.over)return;
+    for(const e of h.events){
+      if(e.result!=='win'||e.bet.type!=='place')continue;
+      if(st.stage===0){
+        takeAllPlace(h);
+        placeAcross(h,[[4,50],[5,50],[6,60],[8,60],[9,50],[10,50]],[],true);
+        st.stage=1;break;
+      }else if(st.stage===1){
+        takeAllPlace(h);
+        placeAcross(h,[[4,25],[5,25],[6,30],[8,30],[9,25],[10,25]],[],true);
+        st.stage=2;st.alt=false;break;
+      }else if(e.bet.live){
+        altPressCollect(h,st,e);
+      }
+    }
+  }
+},
+{
+  id:'dealers_fav',name:"Dealer's Favorite",minStart:440,
+  notes:"$440 inside after the point ($100 on 5/9, $120 on 6/8). First hit halves everything to $220 inside; second hit halves again to $110 inside ($25/$30). From there, collect every hit until the seven-out — the strategy's own instruction, so the press-every-other-hit default does not apply. Bets are off on the come-out.",
+  shooterInit(){return{stage:'wait',level:0};},
+  afterRoll(h,st){
+    if(h.over)return;
+    if(h.justEstablished&&st.stage==='wait'){
+      placeAcross(h,[[5,100],[6,120],[8,120],[9,100]]);
+      st.stage='on';st.level=0;
+    }
+    for(const e of h.events){
+      if(e.result!=='win'||e.bet.type!=='place')continue;
+      if(st.level===0){
+        takeAllPlace(h);
+        placeAcross(h,[[5,50],[6,60],[8,60],[9,50]]);
+        st.level=1;break;
+      }else if(st.level===1){
+        takeAllPlace(h);
+        placeAcross(h,[[5,25],[6,30],[8,30],[9,25]]);
+        st.level=2;break;
+      }
+    }
+  }
+},
+{
+  id:'lay_410',name:'The Lay 4/10',minStart:200,
+  notes:'Once a point is established, lay the 4 and 10 for $100 each (including when one of them is the point). A lay knocked off by its number is replaced at the same size. Lays are working ONLY while a point is established — off on every come-out roll, so a come-out 7 pays nothing and a come-out 4/10 knocks nothing off. A point-phase 7 pays $48 per lay net of the 5% commission.',
+  afterRoll(h){
+    if(h.over)return;
+    if(h.phase==='point')
+      for(const n of [4,10])
+        if(!h.live(b=>b.type==='lay'&&b.num===n).length)h.bet('lay',100,{num:n,working:false});
+  }
+},
+{
+  id:'lay_68',name:'The Lay 6/8',minStart:120,
+  notes:'Once a point is established, lay the 6 and 8 for $60 each (including when one of them is the point). A lay knocked off by its number is replaced at the same size. Lays are working ONLY while a point is established — off on every come-out roll, so a come-out 7 pays nothing and a come-out 6/8 knocks nothing off. A point-phase 7 pays $48 per lay net of the 5% commission.',
+  afterRoll(h){
+    if(h.over)return;
+    if(h.phase==='point')
+      for(const n of [6,8])
+        if(!h.live(b=>b.type==='lay'&&b.num===n).length)h.bet('lay',60,{num:n,working:false});
+  }
+},
+{
+  id:'inside_outside',name:'Inside Outside',minStart:260,
+  notes:'Once a point is established: lay the 4 and 10 for $100 each and place the 6 and 8 for $30 each (including the point number where applicable). Knocked-off lays are replaced at the same size; 6/8 hits are collected with the bets staying up. All bets are off on the come-out. A point-phase 7 resolves everything at once: +$48 per surviving lay, −$30 per place — net +$36 on the seven with all four bets up.',
+  afterRoll(h){
+    if(h.over)return;
+    if(h.phase==='point'){
+      for(const n of [4,10])
+        if(!h.live(b=>b.type==='lay'&&b.num===n).length)h.bet('lay',100,{num:n,working:false});
+      for(const n of [6,8])
+        if(!placedOn(h,n))h.bet('place',30,{num:n,working:false});
+    }
+  }
+},
+{
+  id:'color_up',name:'Color Up Strategy',minStart:310,
+  notes:'Once a point is established: lay the 4 and 10 for $100 each (including the point) and place the 5/9 for $25 and 6/8 for $30 (including the point). Knocked-off lays are replaced at the same size; place hits are collected with the bets staying up. Nothing works on the come-out. A point-phase 7 resolves everything: +$96 from surviving lays, −$110 from places — the seven is a net −$14 with all six bets up.',
+  afterRoll(h){
+    if(h.over)return;
+    if(h.phase==='point'){
+      for(const n of [4,10])
+        if(!h.live(b=>b.type==='lay'&&b.num===n).length)h.bet('lay',100,{num:n,working:false});
+      for(const [n,a] of [[5,25],[9,25],[6,30],[8,30]])
+        if(!placedOn(h,n))h.bet('place',a,{num:n,working:false});
+    }
+  }
+}
+];
+
+// ---- Session & simulation runner ------------------------------------------
+function runSession(strat,rng,cfg){
+  let bank=cfg.bankroll,shooters=0,handle=0,busted=false,exit=null;
+  const stopAt=(cfg.stopLoss>0)?-cfg.stopLoss:-Infinity;
+  const goalAt=(cfg.winGoal>0)?cfg.winGoal:Infinity;
+  const ss=strat.sessionInit?strat.sessionInit():{};
+  for(let i=0;i<cfg.shooters&&!exit;i++){
+    if(bank<strat.minStart){busted=true;break;}
+    const h=new Hand(bank,rng);
+    const st=strat.shooterInit?strat.shooterInit(ss):{};
+    while(!h.over){
+      if(strat.beforeRoll)strat.beforeRoll(h,st,ss);
+      h.roll();
+      if(strat.afterRoll)strat.afterRoll(h,st,ss);
+      const cur=r2((bank-cfg.bankroll)+h.pnl);
+      if(cur<=stopAt||cur>=goalAt){exit=cur>=goalAt?'goal':'stop';break;}
+      if(h.rolls>500)break;
+    }
+    for(const b of h.live())h.takeDown(b);
+    bank=h.bankroll;handle+=h.handle;shooters++;
+  }
+  return{pnl:r2(bank-cfg.bankroll),shooters,handle,busted,exit};
+}
+
+// Roll-by-roll trace of a single session: cumulative REALIZED P&L after each
+// roll (moves only when bets resolve, not when chips go on the felt).
+function runSessionTrace(strat,cfg){
+  const rng=mulberry32(cfg.seed>>>0);
+  let bank=cfg.bankroll,base=0,busted=false,shooters=0,exit=null;
+  const stopAt=(cfg.stopLoss>0)?-cfg.stopLoss:-Infinity;
+  const goalAt=(cfg.winGoal>0)?cfg.winGoal:Infinity;
+  const points=[{roll:0,pnl:0,shooter:0,dice:null,sevenOut:false}];
+  let roll=0;
+  const ss=strat.sessionInit?strat.sessionInit():{};
+  for(let i=0;i<cfg.shooters&&!exit;i++){
+    if(bank<strat.minStart){busted=true;break;}
+    const h=new Hand(bank,rng);
+    const st=strat.shooterInit?strat.shooterInit(ss):{};
+    while(!h.over){
+      if(strat.beforeRoll)strat.beforeRoll(h,st,ss);
+      h.roll();
+      if(strat.afterRoll)strat.afterRoll(h,st,ss);
+      roll++;
+      const cur=r2(base+h.pnl);
+      points.push({roll,pnl:cur,shooter:i+1,dice:h.last.s,sevenOut:h.sevenOut});
+      if(cur<=stopAt||cur>=goalAt){exit=cur>=goalAt?'goal':'stop';break;}
+      if(h.rolls>500)break;
+    }
+    for(const b of h.live())h.takeDown(b);
+    bank=h.bankroll;base=r2(base+h.pnl);shooters++;
+  }
+  if(exit)points[points.length-1].exit=exit;
+  return{points,pnl:r2(bank-cfg.bankroll),busted,shooters,exit};
+}
+
+function simulate(strat,cfg){
+  // Each session gets its own dice stream derived from (seed, session index),
+  // so every strategy compared under the same seed faces IDENTICAL dice
+  // (common random numbers), even if one strategy busts out early.
+  const sessions=[];let tHandle=0,tShooters=0,tPnl=0,nBusted=0,nGoal=0,nStop=0;
+  for(let i=0;i<cfg.nSessions;i++){
+    const rng=mulberry32(((cfg.seed>>>0)^Math.imul(i+1,0x9E3779B9))>>>0);
+    const s=runSession(strat,rng,cfg);
+    sessions.push(s.pnl);
+    tHandle+=s.handle;tShooters+=s.shooters;tPnl+=s.pnl;
+    if(s.busted)nBusted++;
+    if(s.exit==='goal')nGoal++;else if(s.exit==='stop')nStop++;
+  }
+  return{sessions,tHandle,tShooters,tPnl:r2(tPnl),nBusted,nGoal,nStop};
+}
+
+// ---- Statistics ------------------------------------------------------------
+function percentile(sorted,p){
+  const n=sorted.length;if(!n)return NaN;
+  const idx=(p/100)*(n-1),lo=Math.floor(idx),hi=Math.ceil(idx);
+  return sorted[lo]+(sorted[hi]-sorted[lo])*(idx-lo);
+}
+function summarize(sim){
+  const x=sim.sessions.slice().sort((a,b)=>a-b),n=x.length;
+  const mean=x.reduce((a,b)=>a+b,0)/n;
+  const median=percentile(x,50);
+  const sd=Math.sqrt(x.reduce((a,b)=>a+(b-mean)*(b-mean),0)/(n-1));
+  return{
+    mean,median,std:sd,min:x[0],max:x[n-1],
+    pWin:x.filter(v=>v>0).length/n,
+    p5:percentile(x,5),p95:percentile(x,95),
+    perShooter:sim.tShooters?sim.tPnl/sim.tShooters:0,
+    houseEdge:sim.tHandle?-sim.tPnl/sim.tHandle:0,
+    nBusted:sim.nBusted,handle:sim.tHandle,nGoal:sim.nGoal||0,nStop:sim.nStop||0
+  };
+}
+
+
+
+</script>
+<script>
+// ============================================================
+// DASHBOARD UI
+// ============================================================
+(function(){
+const SLOT_COLORS=['#E8B34B','#E4594F','#64A7E0','#C08BE8'];
+const HIST_DEFAULTS=['pass_only','dp_odds','gcgm','big_swing'];
+const LINE_DEFAULTS=['molly','iron_cross','dallas','dealers_fav'];
+const CFG_FIXED={shooters:10,bankroll:3000};
+const $=id=>document.getElementById(id);
+const state={runs:[],seedUsed:null,nSessions:100};
+const lineState={mode:'single',runs:[],fan:[],seed:null,fanN:100};
+
+function exitRules(){
+  const sl=parseInt($('stopLoss').value,10),wg=parseInt($('winGoal').value,10);
+  return{stopLoss:(Number.isFinite(sl)&&sl>0)?sl:0,winGoal:(Number.isFinite(wg)&&wg>0)?wg:0};
+}
+function rulesText(){
+  const r=exitRules();const parts=[];
+  if(r.stopLoss)parts.push('stop −'+fmt$(r.stopLoss));
+  if(r.winGoal)parts.push('goal +'+fmt$(r.winGoal));
+  return parts.length?' · '+parts.join(' · '):'';
+}
+
+// ---- Shared controls -------------------------------------------------------
+function buildSlotRow(gridId,prefix,defaults,onChange){
+  const grid=$(gridId);
+  for(let i=0;i<4;i++){
+    const wrap=document.createElement('div');
+    wrap.innerHTML=
+      '<label class="eyebrow mb-1.5 flex items-center gap-2">'+
+      '<span class="dot" style="background:'+SLOT_COLORS[i]+'"></span>Strategy '+String.fromCharCode(65+i)+'</label>'+
+      '<select id="'+prefix+i+'" class="field"></select>';
+    grid.appendChild(wrap);
+    const sel=wrap.querySelector('select');
+    const na=document.createElement('option');na.value='na';na.textContent='— N/A —';sel.appendChild(na);
+    for(const s of STRATEGIES){
+      const o=document.createElement('option');o.value=s.id;o.textContent=s.name;sel.appendChild(o);
+    }
+    sel.value=defaults[i];
+    sel.addEventListener('change',onChange);
+  }
+}
+function selectedSlots(prefix,noteId){
+  const seen=new Set(),out=[],dups=[];
+  for(let i=0;i<4;i++){
+    const v=$(prefix+i).value;
+    if(v==='na')continue;
+    if(seen.has(v)){dups.push(i);continue;}
+    seen.add(v);
+    out.push({id:v,color:SLOT_COLORS[i],slot:i});
+  }
+  const note=$(noteId);
+  if(dups.length){
+    note.textContent='Duplicate selection ignored: '+dups.map(i=>'Strategy '+String.fromCharCode(65+i)).join(', ')+' repeats an earlier slot.';
+    note.classList.remove('hidden');
+  }else note.classList.add('hidden');
+  return out;
+}
+
+// ---- Formatting ------------------------------------------------------------
+const fmt$=(v,dec=0)=>{
+  const sign=v<0?'−':'';
+  return sign+'$'+Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:dec,maximumFractionDigits:dec});
+};
+const fmtK=v=>{
+  const a=Math.abs(v);
+  if(a>=1000)return (v<0?'−':'')+'$'+(a/1000).toLocaleString(undefined,{maximumFractionDigits:1})+'k';
+  return (v<0?'−':'')+'$'+a.toLocaleString(undefined,{maximumFractionDigits:0});
+};
+function hexA(hex,a){
+  const n=parseInt(hex.slice(1),16);
+  return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';
+}
+function niceNum(x){
+  const e=Math.pow(10,Math.floor(Math.log10(x)));
+  const f=x/e;
+  const nf=f<1.5?1:f<3?2:f<7?5:10;
+  return nf*e;
+}
+
+// ============================================================
+// HISTOGRAM (session Monte Carlo)
+// ============================================================
+function run(){
+  let n=parseInt($('nSessions').value,10);
+  if(!Number.isFinite(n))n=100;
+  n=Math.max(10,Math.min(20000,n));
+  $('nSessions').value=n;
+  state.nSessions=n;
+
+  const raw=$('seedInput').value.trim();
+  let seed;
+  if(raw!==''){seed=(parseInt(raw,10)>>>0)||0;}
+  else{seed=state.seedUsed!=null?state.seedUsed:(Math.floor(Math.random()*4294967296)>>>0);}
+  state.seedUsed=seed;
+  $('seedBadge').textContent=String(seed);
+  $('seedInput').placeholder=String(seed);
+
+  const cfg=Object.assign({seed,nSessions:n},CFG_FIXED,exitRules());
+  state.runs=selectedSlots('slot','dupNote').map(s=>{
+    const strat=STRATEGIES.find(x=>x.id===s.id);
+    const sim=simulate(strat,cfg);
+    return{strat,color:s.color,slot:s.slot,sim,stats:summarize(sim)};
+  });
+
+  $('chartSub').textContent=n.toLocaleString()+' sessions × 10 shooters · $3,000 buy-in'+rulesText();
+  renderLegend();drawChart();renderTable();renderNotes();
+}
+
+function renderLegend(){
+  const el=$('legend');el.innerHTML='';
+  for(const r of state.runs){
+    const d=document.createElement('div');
+    d.className='flex items-center gap-2';
+    d.innerHTML='<span class="dot" style="background:'+r.color+'"></span><span>'+r.strat.name+'</span>'+
+      '<span class="mono text-xs" style="color:'+(r.stats.mean>=0?'var(--win)':'var(--loss)')+'">'+
+      (r.stats.mean>=0?'+':'')+fmt$(r.stats.mean)+' avg</span>';
+    el.appendChild(d);
+  }
+  $('chartEmpty').classList.toggle('hidden',state.runs.length>0);
+  $('chartEmpty').classList.toggle('flex',state.runs.length===0);
+}
+
+function computeBins(){
+  let lo=Infinity,hi=-Infinity;
+  for(const r of state.runs)for(const v of r.sim.sessions){if(v<lo)lo=v;if(v>hi)hi=v;}
+  if(!isFinite(lo)){lo=-100;hi=100;}
+  if(lo===hi){lo-=50;hi+=50;}
+  const w=niceNum((hi-lo)/26);
+  const start=Math.floor(lo/w)*w;
+  const nb=Math.max(1,Math.ceil((hi-start)/w+1e-9));
+  const counts=state.runs.map(r=>{
+    const c=new Array(nb).fill(0);
+    for(const v of r.sim.sessions){
+      let k=Math.floor((v-start)/w);
+      if(k<0)k=0;if(k>=nb)k=nb-1;
+      c[k]++;
+    }
+    return c;
+  });
+  return{start,w,nb,counts,maxC:Math.max(1,...counts.flat())};
+}
+let lastBins=null;
+
+function drawChartInto(ctx,W,H){
+  ctx.clearRect(0,0,W,H);
+  if(!state.runs.length)return;
+  const B=lastBins=computeBins();
+  const padL=58,padR=14,padT=20,padB=34;
+  const pw=W-padL-padR,ph=H-padT-padB;
+  const x0=B.start,x1=B.start+B.nb*B.w;
+  const X=v=>padL+(v-x0)/(x1-x0)*pw;
+  const Y=c=>padT+ph-(c/B.maxC)*ph;
+
+  const zx=Math.max(padL,Math.min(padL+pw,X(0)));
+  ctx.fillStyle='rgba(228,89,79,0.05)';ctx.fillRect(padL,padT,zx-padL,ph);
+  ctx.fillStyle='rgba(94,200,140,0.05)';ctx.fillRect(zx,padT,padL+pw-zx,ph);
+
+  const yStep=niceNum(B.maxC/4);
+  ctx.font='11px ui-monospace,Menlo,monospace';
+  ctx.textAlign='right';ctx.textBaseline='middle';
+  for(let c=0;c<=B.maxC+1e-9;c+=yStep){
+    const y=Y(c);
+    ctx.strokeStyle='rgba(255,255,255,0.05)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(padL+pw,y);ctx.stroke();
+    ctx.fillStyle='#5F7568';ctx.fillText(String(Math.round(c)),padL-8,y);
+  }
+  ctx.save();ctx.translate(14,padT+ph/2);ctx.rotate(-Math.PI/2);
+  ctx.textAlign='center';ctx.fillStyle='#5F7568';ctx.fillText('SESSIONS',0,0);ctx.restore();
+
+  const xStep=niceNum((x1-x0)/7);
+  ctx.textAlign='center';ctx.textBaseline='top';
+  for(let v=Math.ceil(x0/xStep)*xStep;v<=x1+1e-9;v+=xStep){
+    ctx.fillStyle='#5F7568';ctx.fillText(fmtK(v),X(v),padT+ph+8);
+  }
+
+  for(const [i,r] of state.runs.entries()){
+    const c=B.counts[i];
+    ctx.fillStyle=hexA(r.color,0.34);
+    ctx.strokeStyle=r.color;ctx.lineWidth=1.5;
+    for(let k=0;k<B.nb;k++){
+      if(!c[k])continue;
+      const bx=X(x0+k*B.w),bw=X(x0+(k+1)*B.w)-bx;
+      const by=Y(c[k]),bh=padT+ph-by;
+      ctx.fillRect(bx+0.5,by,bw-1,bh);
+      ctx.strokeRect(bx+0.5,by,bw-1,bh);
+    }
+  }
+
+  if(zx>padL&&zx<padL+pw){
+    ctx.strokeStyle='rgba(232,237,228,0.85)';ctx.lineWidth=1.5;
+    ctx.setLineDash([2,3]);
+    ctx.beginPath();ctx.moveTo(zx,padT-4);ctx.lineTo(zx,padT+ph);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font='10px ui-monospace,Menlo,monospace';
+    ctx.textAlign='left';ctx.textBaseline='bottom';
+    ctx.fillStyle='rgba(232,237,228,0.85)';
+    ctx.fillText('BREAK-EVEN',zx+5,padT+2);
+  }
+
+  ctx.strokeStyle='#2E4638';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(padL,padT+ph+0.5);ctx.lineTo(padL+pw,padT+ph+0.5);ctx.stroke();
+}
+
+function drawChart(){
+  const cv=$('chart');
+  const dpr=window.devicePixelRatio||1;
+  const rect=cv.getBoundingClientRect();
+  cv.width=Math.round(rect.width*dpr);cv.height=Math.round(rect.height*dpr);
+  const ctx=cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  drawChartInto(ctx,rect.width,rect.height);
+}
+
+(function(){
+  const cv=document.getElementById('chart'),tip=document.getElementById('tooltip');
+  cv.addEventListener('mousemove',e=>{
+    if(!lastBins||!state.runs.length){tip.style.display='none';return;}
+    const rect=cv.getBoundingClientRect();
+    const padL=58,padR=14,pw=rect.width-padL-padR;
+    const mx=e.clientX-rect.left;
+    if(mx<padL||mx>padL+pw){tip.style.display='none';return;}
+    const B=lastBins;
+    const v=B.start+(mx-padL)/pw*(B.nb*B.w);
+    let k=Math.floor((v-B.start)/B.w);
+    if(k<0||k>=B.nb){tip.style.display='none';return;}
+    let html='<div class="text-[color:var(--muted)] mb-1">'+fmtK(B.start+k*B.w)+' to '+fmtK(B.start+(k+1)*B.w)+'</div>';
+    for(const [i,r] of state.runs.entries()){
+      html+='<div class="flex items-center gap-2"><span class="dot" style="background:'+r.color+'"></span>'+
+        '<span style="color:var(--ivory)">'+B.counts[i][k]+'</span>'+
+        '<span class="text-[color:var(--faint)]">'+r.strat.name+'</span></div>';
+    }
+    tip.innerHTML=html;
+    tip.style.display='block';
+    const tw=tip.offsetWidth;
+    tip.style.left=Math.min(rect.width-tw-4,mx+14)+'px';
+    tip.style.top=(e.clientY-rect.top+14)+'px';
+  });
+  cv.addEventListener('mouseleave',()=>{tip.style.display='none';});
+})();
+
+// ============================================================
+// SINGLE-SESSION LINE CHART (roll by roll)
+// ============================================================
+function runLine(newSeed){
+  if(newSeed||lineState.seed==null)lineState.seed=(Math.floor(Math.random()*4294967296)>>>0);
+  $('lineSeedBadge').textContent=String(lineState.seed);
+  const rules=exitRules();
+  const sel=selectedSlots('lslot','lineDupNote');
+  if(lineState.mode==='single'){
+    const cfg=Object.assign({seed:lineState.seed},CFG_FIXED,rules);
+    lineState.runs=sel.map(s=>{
+      const strat=STRATEGIES.find(x=>x.id===s.id);
+      return{strat,color:s.color,slot:s.slot,tr:runSessionTrace(strat,cfg)};
+    });
+  }else{
+    let fn=parseInt($('fanN').value,10);
+    if(!Number.isFinite(fn))fn=100;
+    fn=Math.max(10,Math.min(200,fn));$('fanN').value=fn;lineState.fanN=fn;
+    lineState.runs=sel.map(s=>{
+      const strat=STRATEGIES.find(x=>x.id===s.id);
+      const traces=[];
+      for(let i=0;i<fn;i++){
+        const seed=((lineState.seed>>>0)^Math.imul(i+1,0x9E3779B9))>>>0;
+        traces.push(runSessionTrace(strat,Object.assign({seed},CFG_FIXED,rules)));
+      }
+      return{strat,color:s.color,slot:s.slot,traces,fan:computeFan(traces)};
+    });
+  }
+  renderLineLegend();drawLineChart();
+}
+// per-roll quantiles across a strategy's traces; early-ended sessions carry forward flat
+function computeFan(traces){
+  const lens=traces.map(t=>t.points[t.points.length-1].roll).sort((a,b)=>a-b);
+  const maxRoll=Math.max(30,lens[Math.min(lens.length-1,Math.floor(0.95*(lens.length-1)))]);
+  const q={roll:[],p10:[],p25:[],p50:[],p75:[],p90:[]};
+  const vals=new Array(traces.length);
+  for(let r=0;r<=maxRoll;r++){
+    for(let j=0;j<traces.length;j++){
+      const pts=traces[j].points;
+      vals[j]=pts[Math.min(r,pts.length-1)].pnl;
+    }
+    const s=vals.slice().sort((a,b)=>a-b),n=s.length;
+    const pick=p=>{const i=p*(n-1),lo=Math.floor(i),hi=Math.ceil(i);return s[lo]+(s[hi]-s[lo])*(i-lo);};
+    q.roll.push(r);q.p10.push(pick(0.10));q.p25.push(pick(0.25));q.p50.push(pick(0.50));q.p75.push(pick(0.75));q.p90.push(pick(0.90));
+  }
+  const finals=traces.map(t=>t.pnl);
+  return{q,maxRoll,medianFinal:finals.slice().sort((a,b)=>a-b)[Math.floor((finals.length-1)/2)]};
+}
+
+function renderLineLegend(){
+  const el=$('lineLegend');el.innerHTML='';
+  for(const r of lineState.runs){
+    const d=document.createElement('div');
+    d.className='flex items-center gap-2';
+    if(lineState.mode==='single'){
+      const suffix=r.tr.exit==='goal'?' · goal exit':r.tr.exit==='stop'?' · stop exit':r.tr.busted?' · busted':'';
+      d.innerHTML='<span class="dot" style="background:'+r.color+'"></span><span>'+r.strat.name+'</span>'+
+        '<span class="mono text-xs" style="color:'+(r.tr.pnl>=0?'var(--win)':'var(--loss)')+'">'+
+        (r.tr.pnl>=0?'+':'')+fmt$(r.tr.pnl)+suffix+'</span>';
+    }else{
+      const m=r.fan.medianFinal;
+      d.innerHTML='<span class="dot" style="background:'+r.color+'"></span><span>'+r.strat.name+'</span>'+
+        '<span class="mono text-xs" style="color:'+(m>=0?'var(--win)':'var(--loss)')+'">median '+(m>=0?'+':'')+fmt$(m)+'</span>';
+    }
+    el.appendChild(d);
+  }
+  $('lineEmpty').classList.toggle('hidden',lineState.runs.length>0);
+  $('lineEmpty').classList.toggle('flex',lineState.runs.length===0);
+}
+
+const LPAD={l:58,r:14,t:20,b:34};
+function lineExtents(){
+  let maxRoll=0,lo=0,hi=0,longest=null;
+  if(lineState.mode==='single'){
+    for(const r of lineState.runs){
+      const pts=r.tr.points;
+      if(pts[pts.length-1].roll>maxRoll){maxRoll=pts[pts.length-1].roll;longest=pts;}
+      for(const p of pts){if(p.pnl<lo)lo=p.pnl;if(p.pnl>hi)hi=p.pnl;}
+    }
+  }else{
+    for(const r of lineState.runs){
+      if(r.fan.maxRoll>maxRoll)maxRoll=r.fan.maxRoll;
+      for(const v of r.fan.q.p10)if(v<lo)lo=v;
+      for(const v of r.fan.q.p90)if(v>hi)hi=v;
+      if(lineState.runs.length===1)for(const t of r.traces)for(const p of t.points){if(p.pnl<lo)lo=p.pnl;if(p.pnl>hi)hi=p.pnl;}
+    }
+  }
+  if(maxRoll===0)maxRoll=1;
+  const pad=Math.max(25,(hi-lo)*0.08);
+  return{maxRoll,lo:lo-pad,hi:hi+pad,longest};
+}
+function drawLineInto(ctx,W,H){
+  ctx.clearRect(0,0,W,H);
+  if(!lineState.runs.length)return;
+  const E=lineExtents();
+  const pw=W-LPAD.l-LPAD.r,ph=H-LPAD.t-LPAD.b;
+  const X=r=>LPAD.l+(r/E.maxRoll)*pw;
+  const Y=v=>LPAD.t+ph-((v-E.lo)/(E.hi-E.lo))*ph;
+
+  // win/loss washes split at $0
+  const zy=Math.max(LPAD.t,Math.min(LPAD.t+ph,Y(0)));
+  ctx.fillStyle='rgba(94,200,140,0.05)';ctx.fillRect(LPAD.l,LPAD.t,pw,zy-LPAD.t);
+  ctx.fillStyle='rgba(228,89,79,0.05)';ctx.fillRect(LPAD.l,zy,pw,LPAD.t+ph-zy);
+
+  // shooter boundaries (7-outs) from the longest trace — identical dice across strategies
+  ctx.font='10px ui-monospace,Menlo,monospace';
+  if(lineState.mode==='single'&&E.longest){
+    let shooterStart=0;
+    for(const p of E.longest){
+      if(p.sevenOut){
+        const x=X(p.roll);
+        ctx.strokeStyle='rgba(255,255,255,0.06)';ctx.lineWidth=1;
+        ctx.setLineDash([2,4]);
+        ctx.beginPath();ctx.moveTo(x,LPAD.t);ctx.lineTo(x,LPAD.t+ph);ctx.stroke();
+        ctx.setLineDash([]);
+        const mid=X((shooterStart+p.roll)/2);
+        ctx.fillStyle='#3E534677';ctx.textAlign='center';ctx.textBaseline='top';
+        ctx.fillText(String(p.shooter),mid,LPAD.t+2);
+        shooterStart=p.roll;
+      }
+    }
+  }
+
+  // y gridlines + $ labels
+  const yStep=niceNum((E.hi-E.lo)/5);
+  ctx.font='11px ui-monospace,Menlo,monospace';
+  ctx.textAlign='right';ctx.textBaseline='middle';
+  for(let v=Math.ceil(E.lo/yStep)*yStep;v<=E.hi+1e-9;v+=yStep){
+    const y=Y(v);
+    ctx.strokeStyle='rgba(255,255,255,0.05)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(LPAD.l,y);ctx.lineTo(LPAD.l+pw,y);ctx.stroke();
+    ctx.fillStyle='#5F7568';ctx.fillText(fmtK(v),LPAD.l-8,y);
+  }
+  // x labels: roll numbers
+  const xStep=Math.max(1,niceNum(E.maxRoll/8));
+  ctx.textAlign='center';ctx.textBaseline='top';
+  for(let r=0;r<=E.maxRoll+1e-9;r+=xStep){
+    ctx.fillStyle='#5F7568';ctx.fillText(String(Math.round(r)),X(r),LPAD.t+ph+8);
+  }
+  ctx.fillStyle='#5F7568';ctx.textAlign='center';
+  ctx.fillText('ROLL',LPAD.l+pw/2,LPAD.t+ph+22);
+
+  // break-even rail
+  if(zy>LPAD.t&&zy<LPAD.t+ph){
+    ctx.strokeStyle='rgba(232,237,228,0.85)';ctx.lineWidth=1.5;
+    ctx.setLineDash([2,3]);
+    ctx.beginPath();ctx.moveTo(LPAD.l,zy);ctx.lineTo(LPAD.l+pw,zy);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font='10px ui-monospace,Menlo,monospace';
+    ctx.textAlign='left';ctx.textBaseline='bottom';
+    ctx.fillStyle='rgba(232,237,228,0.85)';
+    ctx.fillText('BREAK-EVEN',LPAD.l+4,zy-3);
+  }
+
+  if(lineState.mode==='single'){
+    // step-after P&L lines
+    for(const r of lineState.runs){
+      const pts=r.tr.points;
+      ctx.strokeStyle=r.color;ctx.lineWidth=2;
+      ctx.lineJoin='round';
+      ctx.beginPath();
+      ctx.moveTo(X(0),Y(0));
+      for(let i=1;i<pts.length;i++){
+        ctx.lineTo(X(pts[i].roll),Y(pts[i-1].pnl));
+        ctx.lineTo(X(pts[i].roll),Y(pts[i].pnl));
+      }
+      ctx.stroke();
+      const lastP=pts[pts.length-1];
+      const bx=X(lastP.roll),by=Y(lastP.pnl);
+      if(r.tr.busted){
+        ctx.strokeStyle=r.color;ctx.lineWidth=2;
+        ctx.beginPath();
+        ctx.moveTo(bx-4,by-4);ctx.lineTo(bx+4,by+4);
+        ctx.moveTo(bx+4,by-4);ctx.lineTo(bx-4,by+4);
+        ctx.stroke();
+      }else if(r.tr.exit){
+        // diamond marker for stop/goal exit
+        ctx.fillStyle=r.color;
+        ctx.beginPath();
+        ctx.moveTo(bx,by-5);ctx.lineTo(bx+5,by);ctx.lineTo(bx,by+5);ctx.lineTo(bx-5,by);
+        ctx.closePath();ctx.fill();
+      }else{
+        ctx.fillStyle=r.color;
+        ctx.beginPath();ctx.arc(bx,by,3,0,Math.PI*2);ctx.fill();
+      }
+    }
+  }else{
+    // fan mode: spaghetti (single strategy only), quantile bands, median
+    if(lineState.runs.length===1){
+      const r=lineState.runs[0];
+      ctx.strokeStyle=hexA(r.color,0.07);ctx.lineWidth=1;
+      for(const t of r.traces){
+        const pts=t.points;
+        ctx.beginPath();ctx.moveTo(X(0),Y(0));
+        for(let i=1;i<pts.length;i++)ctx.lineTo(X(pts[i].roll),Y(pts[i].pnl));
+        ctx.stroke();
+      }
+    }
+    const band=(r,loA,hiA,alpha)=>{
+      const q=r.fan.q;
+      ctx.fillStyle=hexA(r.color,alpha);
+      ctx.beginPath();
+      ctx.moveTo(X(q.roll[0]),Y(loA[0]));
+      for(let i=1;i<q.roll.length;i++)ctx.lineTo(X(q.roll[i]),Y(loA[i]));
+      for(let i=q.roll.length-1;i>=0;i--)ctx.lineTo(X(q.roll[i]),Y(hiA[i]));
+      ctx.closePath();ctx.fill();
+    };
+    for(const r of lineState.runs){band(r,r.fan.q.p10,r.fan.q.p90,0.10);band(r,r.fan.q.p25,r.fan.q.p75,0.16);}
+    for(const r of lineState.runs){
+      const q=r.fan.q;
+      ctx.strokeStyle=r.color;ctx.lineWidth=2;ctx.lineJoin='round';
+      ctx.beginPath();ctx.moveTo(X(q.roll[0]),Y(q.p50[0]));
+      for(let i=1;i<q.roll.length;i++)ctx.lineTo(X(q.roll[i]),Y(q.p50[i]));
+      ctx.stroke();
+    }
+  }
+
+  ctx.strokeStyle='#2E4638';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(LPAD.l,LPAD.t+ph+0.5);ctx.lineTo(LPAD.l+pw,LPAD.t+ph+0.5);ctx.stroke();
+}
+function drawLineChart(){
+  const cv=$('lineChart');
+  const dpr=window.devicePixelRatio||1;
+  const rect=cv.getBoundingClientRect();
+  cv.width=Math.round(rect.width*dpr);cv.height=Math.round(rect.height*dpr);
+  const ctx=cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  drawLineInto(ctx,rect.width,rect.height);
+}
+
+// line chart tooltip
+(function(){
+  const cv=document.getElementById('lineChart'),tip=document.getElementById('lineTooltip');
+  cv.addEventListener('mousemove',e=>{
+    if(!lineState.runs.length){tip.style.display='none';return;}
+    const rect=cv.getBoundingClientRect();
+    const pw=rect.width-LPAD.l-LPAD.r;
+    const mx=e.clientX-rect.left;
+    if(mx<LPAD.l||mx>LPAD.l+pw){tip.style.display='none';return;}
+    const E=lineExtents();
+    const roll=Math.round((mx-LPAD.l)/pw*E.maxRoll);
+    let html;
+    if(lineState.mode==='single'){
+      const ref=E.longest&&E.longest[Math.min(roll,E.longest.length-1)];
+      html='<div class="text-[color:var(--muted)] mb-1">Roll '+roll+
+        (ref&&ref.dice!=null&&ref.roll===roll?' · dice '+ref.dice:'')+
+        (ref&&ref.roll===roll&&ref.shooter?' · shooter '+ref.shooter:'')+'</div>';
+      for(const r of lineState.runs){
+        const pts=r.tr.points;
+        const p=pts[Math.min(roll,pts.length-1)];
+        const ended=roll>pts[pts.length-1].roll;
+        const tag=ended?(r.tr.exit==='goal'?' (goal exit)':r.tr.exit==='stop'?' (stop exit)':r.tr.busted?' (busted)':' (done)'):'';
+        html+='<div class="flex items-center gap-2"><span class="dot" style="background:'+r.color+'"></span>'+
+          '<span style="color:'+(p.pnl>=0?'var(--win)':'var(--loss)')+'">'+(p.pnl>=0?'+':'')+fmt$(p.pnl)+'</span>'+
+          '<span class="text-[color:var(--faint)]">'+r.strat.name+tag+'</span></div>';
+      }
+    }else{
+      html='<div class="text-[color:var(--muted)] mb-1">Roll '+roll+' · median [10th…90th]</div>';
+      for(const r of lineState.runs){
+        const q=r.fan.q,i=Math.min(roll,q.roll.length-1);
+        html+='<div class="flex items-center gap-2"><span class="dot" style="background:'+r.color+'"></span>'+
+          '<span style="color:'+(q.p50[i]>=0?'var(--win)':'var(--loss)')+'">'+(q.p50[i]>=0?'+':'')+fmt$(q.p50[i])+'</span>'+
+          '<span class="text-[color:var(--faint)]">['+fmtK(q.p10[i])+' … '+fmtK(q.p90[i])+'] '+r.strat.name+'</span></div>';
+      }
+    }
+    tip.innerHTML=html;
+    tip.style.display='block';
+    const tw=tip.offsetWidth;
+    tip.style.left=Math.min(rect.width-tw-4,mx+14)+'px';
+    tip.style.top=(e.clientY-rect.top+14)+'px';
+  });
+  cv.addEventListener('mouseleave',()=>{tip.style.display='none';});
+})();
+
+// ---- Stats table -----------------------------------------------------------
+const METRICS=[
+  {label:'Session mean ± SE',f:s=>fmt$(s.mean)+' ± '+fmt$(s.std/Math.sqrt(state.nSessions)),cls:s=>s.mean>=0?'pnl-pos':'pnl-neg'},
+  {label:'Session median',f:s=>fmt$(s.median),cls:s=>s.median>=0?'pnl-pos':'pnl-neg'},
+  {label:'Session std dev',f:s=>fmt$(s.std)},
+  {label:'Worst session',f:s=>fmt$(s.min),cls:()=> 'pnl-neg'},
+  {label:'Best session',f:s=>fmt$(s.max),cls:()=>'pnl-pos'},
+  {label:'P(winning session)',f:s=>(s.pWin*100).toFixed(1)+'%'},
+  {label:'5th percentile',f:s=>fmt$(s.p5),cls:s=>s.p5>=0?'pnl-pos':'pnl-neg'},
+  {label:'95th percentile',f:s=>fmt$(s.p95),cls:s=>s.p95>=0?'pnl-pos':'pnl-neg'},
+  {label:'Per-shooter mean',f:s=>fmt$(s.perShooter,2),cls:s=>s.perShooter>=0?'pnl-pos':'pnl-neg'},
+  {label:'House edge (of handle)',f:s=>(s.houseEdge*100).toFixed(2)+'%'},
+  {label:'Busted sessions',f:s=>s.nBusted.toLocaleString()+' / '+state.nSessions.toLocaleString()},
+  {label:'Avg handle / session',f:s=>fmt$(s.handle/state.nSessions)}
+];
+function renderTable(){
+  const t=$('statsTable');
+  if(!state.runs.length){t.innerHTML='<tbody><tr><td class="py-3 text-[color:var(--faint)]">Select at least one strategy.</td></tr></tbody>';return;}
+  let html='<thead><tr><th class="text-left py-2 pr-4 eyebrow font-normal">Metric</th>';
+  for(const r of state.runs)
+    html+='<th class="text-right py-2 pl-6 font-semibold"><span class="inline-flex items-center gap-2"><span class="dot" style="background:'+r.color+'"></span>'+r.strat.name+'</span></th>';
+  html+='</tr></thead><tbody>';
+  for(const m of METRICS){
+    html+='<tr><td class="py-2 pr-4 text-[color:var(--muted)]">'+m.label+'</td>';
+    for(const r of state.runs){
+      const cls=m.cls?m.cls(r.stats):'';
+      html+='<td class="py-2 pl-6 text-right mono '+cls+'">'+m.f(r.stats)+'</td>';
+    }
+    html+='</tr>';
+  }
+  // conditional: exit-rule outcome rows
+  const rules=exitRules();
+  if(rules.winGoal)html+=extraRow('Exited at win goal',state.runs.map(r=>r.stats.nGoal.toLocaleString()+' / '+state.nSessions.toLocaleString()));
+  if(rules.stopLoss)html+=extraRow('Exited at stop-loss',state.runs.map(r=>r.stats.nStop.toLocaleString()+' / '+state.nSessions.toLocaleString()));
+  // paired Δ vs first selected strategy (common random numbers)
+  if(state.runs.length>1){
+    const A=state.runs[0],aName=String.fromCharCode(65+A.slot);
+    const dCells=[],bCells=[];
+    for(const r of state.runs){
+      if(r===A){dCells.push('<span class="text-[color:var(--faint)]">baseline</span>');bCells.push('<span class="text-[color:var(--faint)]">—</span>');continue;}
+      const n=state.nSessions;
+      let sum=0,sum2=0,beats=0;
+      for(let i=0;i<n;i++){
+        const d=r.sim.sessions[i]-A.sim.sessions[i];
+        sum+=d;sum2+=d*d;
+        if(d>0)beats++;
+      }
+      const dm=sum/n;
+      const sd=Math.sqrt(Math.max(0,(sum2-n*dm*dm)/(n-1)));
+      const se=sd/Math.sqrt(n);
+      const sig=Math.abs(dm)>2*se;
+      const col=dm>=0?'pnl-pos':'pnl-neg';
+      dCells.push('<span class="'+col+(sig?' font-bold':'')+'">'+(dm>=0?'+':'')+fmt$(dm)+' ± '+fmt$(se)+'</span>');
+      bCells.push((beats/n*100).toFixed(1)+'%');
+    }
+    html+=extraRow('Δ mean vs '+aName+' (paired)',dCells);
+    html+=extraRow('Sessions beating '+aName,bCells);
+  }
+  html+='</tbody>';
+  t.innerHTML=html;
+  $('tableFoot').classList.toggle('hidden',state.runs.length<2);
+}
+function extraRow(label,cells){
+  let h='<tr><td class="py-2 pr-4 text-[color:var(--muted)]">'+label+'</td>';
+  for(const c of cells)h+='<td class="py-2 pl-6 text-right mono">'+c+'</td>';
+  return h+'</tr>';
+}
+
+// ---- Notes -----------------------------------------------------------------
+function renderNotes(){
+  const el=$('notes');el.innerHTML='';
+  if(!state.runs.length){el.innerHTML='<div class="text-[color:var(--faint)]">Select at least one strategy.</div>';return;}
+  for(const r of state.runs){
+    const d=document.createElement('div');
+    d.innerHTML='<div class="flex items-center gap-2 mb-0.5 text-[color:var(--ivory)] font-semibold">'+
+      '<span class="dot" style="background:'+r.color+'"></span>'+r.strat.name+
+      '<span class="mono text-xs font-normal text-[color:var(--faint)]">min to open a shooter: '+fmt$(r.strat.minStart)+'</span></div>'+
+      '<p class="leading-relaxed">'+r.strat.notes+'</p>';
+    el.appendChild(d);
+  }
+}
+
+// ---- Exports ---------------------------------------------------------------
+function download(name,blob){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},250);
+}
+function exportCSV(){
+  if(!state.runs.length)return;
+  const esc=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const L=[];
+  L.push('Craps Strategy Lab export');
+  L.push('Generated,'+new Date().toISOString());
+  L.push('Seed,'+state.seedUsed);
+  L.push('Sessions,'+state.nSessions);
+  L.push('Shooters per session,10');
+  L.push('Buy-in per session,3000');
+  L.push('');
+  L.push('Session,'+state.runs.map(r=>esc(r.strat.name)).join(','));
+  for(let i=0;i<state.nSessions;i++)
+    L.push((i+1)+','+state.runs.map(r=>r.sim.sessions[i]).join(','));
+  L.push('');
+  L.push('Metric,'+state.runs.map(r=>esc(r.strat.name)).join(','));
+  const rows=[
+    ['Session mean',r=>r.stats.mean.toFixed(2)],
+    ['Session median',r=>r.stats.median.toFixed(2)],
+    ['Session std dev',r=>r.stats.std.toFixed(2)],
+    ['Min session',r=>r.stats.min],
+    ['Max session',r=>r.stats.max],
+    ['P(winning session)',r=>(r.stats.pWin*100).toFixed(2)+'%'],
+    ['5th percentile',r=>r.stats.p5.toFixed(2)],
+    ['95th percentile',r=>r.stats.p95.toFixed(2)],
+    ['Per-shooter mean',r=>r.stats.perShooter.toFixed(3)],
+    ['House edge (of handle)',r=>(r.stats.houseEdge*100).toFixed(3)+'%'],
+    ['Busted sessions',r=>r.stats.nBusted],
+    ['Avg handle per session',r=>(r.stats.handle/state.nSessions).toFixed(0)]
+  ];
+  for(const [label,f] of rows)L.push(esc(label)+','+state.runs.map(f).join(','));
+  download('craps-strategy-lab_seed'+state.seedUsed+'.csv',new Blob([L.join('\n')],{type:'text/csv'}));
+}
+function exportChartPNG(title,sub,runs,legendVal,drawFn,fname){
+  const W=1500,H=860,dpr=2;
+  const cv=document.createElement('canvas');
+  cv.width=W*dpr;cv.height=H*dpr;
+  const ctx=cv.getContext('2d');
+  ctx.scale(dpr,dpr);
+  ctx.fillStyle='#0A120E';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#E8EDE4';ctx.font='700 26px ui-sans-serif,system-ui';
+  ctx.textAlign='left';ctx.textBaseline='top';
+  ctx.fillText(title,36,30);
+  ctx.font='13px ui-monospace,Menlo,monospace';ctx.fillStyle='#93A89A';
+  ctx.fillText(sub,36,66);
+  let lx=36;
+  ctx.font='14px ui-sans-serif,system-ui';
+  for(const r of runs){
+    ctx.fillStyle=r.color;
+    ctx.beginPath();ctx.arc(lx+5,101,5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#E8EDE4';
+    const label=r.strat.name+(legendVal?legendVal(r):'');
+    ctx.fillText(label,lx+16,94);
+    lx+=16+ctx.measureText(label).width+26;
+  }
+  ctx.save();ctx.translate(36,126);
+  drawFn(ctx,W-72,H-162);
+  ctx.restore();
+  cv.toBlob(b=>download(fname,b),'image/png');
+}
+function exportPNG(){
+  if(!state.runs.length)return;
+  exportChartPNG(
+    'Craps Strategy Lab — Session P&L distribution',
+    state.nSessions.toLocaleString()+' sessions × 10 shooters · $3,000 buy-in · $25 table · seed '+state.seedUsed+rulesText(),
+    state.runs,null,drawChartInto,
+    'craps-strategy-lab_seed'+state.seedUsed+'.png');
+}
+function exportLinePNG(){
+  if(!lineState.runs.length)return;
+  const fan=lineState.mode==='fan';
+  exportChartPNG(
+    fan?'Craps Strategy Lab — Fan chart, roll by roll':'Craps Strategy Lab — Single session, roll by roll',
+    (fan?lineState.fanN+' sessions · median with 25–75 and 10–90 pct bands':'Cumulative realized P&L · 10 shooters')+' · $3,000 buy-in · $25 table · seed '+lineState.seed+rulesText(),
+    lineState.runs,
+    fan?r=>'  median '+(r.fan.medianFinal>=0?'+':'')+fmt$(r.fan.medianFinal)
+       :r=>'  '+(r.tr.pnl>=0?'+':'')+fmt$(r.tr.pnl)+(r.tr.busted?' (busted)':(r.tr.exit?' ('+r.tr.exit+' exit)':'')),
+    drawLineInto,
+    (fan?'craps-fan_seed':'craps-session-trace_seed')+lineState.seed+'.png');
+}
+
+// ---- Boot ------------------------------------------------------------------
+buildSlotRow('slotGrid','slot',HIST_DEFAULTS,run);
+buildSlotRow('lineSlotGrid','lslot',LINE_DEFAULTS,()=>runLine(false));
+$('nSessions').addEventListener('change',run);
+$('seedInput').addEventListener('change',run);
+$('runBtn').addEventListener('click',run);
+$('rerollBtn').addEventListener('click',()=>{$('seedInput').value='';state.seedUsed=null;run();});
+$('csvBtn').addEventListener('click',exportCSV);
+$('pngBtn').addEventListener('click',exportPNG);
+$('lineRerollBtn').addEventListener('click',()=>runLine(true));
+$('linePngBtn').addEventListener('click',exportLinePNG);
+$('stopLoss').addEventListener('change',()=>{run();runLine(false);});
+$('winGoal').addEventListener('change',()=>{run();runLine(false);});
+$('fanN').addEventListener('change',()=>runLine(false));
+function setMode(m){
+  lineState.mode=m;
+  const on='bg-white/10 text-[color:var(--ivory)]',off='text-[color:var(--muted)]';
+  $('modeSingle').className='btn !rounded-none !border-0 !px-3 !py-1.5 text-sm '+(m==='single'?on:off);
+  $('modeFan').className='btn !rounded-none !border-0 !px-3 !py-1.5 text-sm '+(m==='fan'?on:off);
+  $('fanNWrap').classList.toggle('hidden',m!=='fan');
+  $('fanNWrap').classList.toggle('flex',m==='fan');
+  $('lineRerollBtn').textContent=m==='fan'?'Re-roll sessions':'Re-roll session';
+  runLine(false);
+}
+$('modeSingle').addEventListener('click',()=>setMode('single'));
+$('modeFan').addEventListener('click',()=>setMode('fan'));
+setMode('single');
+run();
+if(window.ResizeObserver){
+  new ResizeObserver(()=>drawChart()).observe($('chart'));
+  new ResizeObserver(()=>drawLineChart()).observe($('lineChart'));
+}else window.addEventListener('resize',()=>{drawChart();drawLineChart();});
+})();
+
+</script>
+</body>
+</html>
