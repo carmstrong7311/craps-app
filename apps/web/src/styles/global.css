@@ -325,3 +325,11 @@ details[open] summary .chev {
 input[type='number']::-webkit-inner-spin-button {
   opacity: 0.4;
 }
+
+/* Space under content for a native banner that overlays the web view. */
+.ad-spacer {
+  height: var(--ad-h, 60px);
+}
+.ad-slot {
+  margin: 16px 0;
+}

@@ -1,6 +1,7 @@
 import { LabScreen } from './lab/LabScreen';
 import { LiveTableScreen } from './live/LiveTableScreen';
 import { Toasts } from './components/Toasts';
+import { Welcome } from './components/Welcome';
 import { HistoryScreen } from './history/HistoryScreen';
 import { SettingsScreen } from './settings/SettingsScreen';
 import { useNav, type Screen } from './state/nav';
@@ -40,6 +41,7 @@ export function App() {
         {screen === 'settings' && <SettingsScreen />}
       </main>
       <Toasts />
+      <Welcome />
     </div>
   );
 }

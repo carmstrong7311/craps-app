@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addPlayer, roll, sitDown } from './helpers';
+import { addPlayer, open, roll, sitDown } from './helpers';
 
 test('sessions are saved on device, replayable, exportable and clearable', async ({ page }) => {
   await sitDown(page, 7);
@@ -35,9 +35,26 @@ test('sessions are saved on device, replayable, exportable and clearable', async
 });
 
 test('settings persist across reloads', async ({ page }) => {
-  await page.goto('./#/settings');
+  await open(page, '#/settings');
   await page.getByTestId('setting-sound').uncheck();
   await page.waitForTimeout(300); // let the IndexedDB write land before reloading
   await page.reload();
   await expect(page.getByTestId('setting-sound')).not.toBeChecked();
+});
+
+test('first-run notice says play money only, shows once, and the privacy policy is readable', async ({
+  page,
+}) => {
+  await page.goto('./#/table');
+  await expect(page.getByTestId('welcome')).toContainText('No real money');
+  await page.getByTestId('welcome-ok').click();
+  await page.waitForTimeout(300); // let the IndexedDB write land before reloading
+  await page.reload();
+  await expect(page.getByTestId('start-panel')).toBeVisible();
+  await expect(page.getByTestId('welcome')).toHaveCount(0);
+  await page.getByTestId('tab-settings').click();
+  await page.getByTestId('privacy-policy').click();
+  await expect(page.frameLocator('iframe[title="Privacy policy"]').locator('h1')).toHaveText(
+    'Privacy Policy',
+  );
 });

@@ -13,6 +13,7 @@ import type { SpotId } from './spots';
 import { SidePanel } from './SidePanel';
 import { SessionSummary } from './SessionSummary';
 import { describeRoll } from './describe';
+import { Refill } from '../settings/Refill';
 import { StartPanel } from './StartPanel';
 
 export function LiveTableScreen() {
@@ -131,6 +132,21 @@ function ActiveTable() {
               <span className="muted">{table.point ? '' : 'Come-out roll: place your bets'}</span>
             )}
           </div>
+          {human.bankroll < table.rules.tableMin && human.atRisk === 0 && (
+            <div className="note-gold" data-testid="busted-note">
+              <strong>Out of chips at the table.</strong>{' '}
+              {s.wallet >= table.rules.tableMin ? (
+                <button
+                  className="btn btn-sm"
+                  onClick={() => s.addChips(Math.min(s.wallet, s.meta?.humanBuyIn ?? s.wallet))}
+                >
+                  + Chips from wallet ({fmt$(s.wallet)})
+                </button>
+              ) : (
+                <Refill compact />
+              )}
+            </div>
+          )}
           <RollHistory log={table.log} />
         </div>
         <SidePanel />

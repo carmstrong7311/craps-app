@@ -1,18 +1,30 @@
-import { useEffect } from 'react';
-import { ads, type BannerPlacement } from './AdsService';
+import { useEffect, useReducer } from 'react';
+import { ads, onAdsChange, type BannerPlacement } from './AdsService';
 
 /**
- * Reserves space for (and shows) a banner on non-play screens. Native AdMob
- * banners overlay the bottom of the web view, so this spacer keeps content
- * clear of them. Renders nothing when ads are disabled.
+ * Banner slot for non-play screens (Strategy Lab, History, Settings). Native
+ * AdMob banners overlay the bottom of the web view, so this reserves matching
+ * space; web ads render in place. Renders nothing when ads are off.
  */
 export function Banner({ placement }: { placement: BannerPlacement }) {
-  const enabled = ads().enabled;
+  const [, rerender] = useReducer((x: number) => x + 1, 0);
   useEffect(() => {
-    if (!enabled) return;
-    void ads().showBanner(placement);
-    return () => void ads().hideBanner();
-  }, [enabled, placement]);
+    const off = onAdsChange(rerender);
+    return () => void off();
+  }, []);
+  const svc = ads();
+  const enabled = svc.enabled;
+  useEffect(() => {
+    if (!enabled || svc.bannerElement) return;
+    void svc.showBanner(placement);
+    return () => void svc.hideBanner();
+  }, [enabled, placement, svc]);
   if (!enabled) return null;
-  return <div aria-hidden style={{ height: 60 }} data-testid={`banner-${placement}`} />;
+  if (svc.bannerElement)
+    return (
+      <aside className="ad-slot" aria-label="Advertisement" data-testid={`banner-${placement}`}>
+        {svc.bannerElement(placement)}
+      </aside>
+    );
+  return <div aria-hidden className="ad-spacer" data-testid={`banner-${placement}`} />;
 }

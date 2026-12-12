@@ -13,6 +13,7 @@ const K = {
   lineup: 'lineup',
   inPlay: 'inPlay',
   refill: 'lastFreeRefill',
+  welcomed: 'welcomed',
 } as const;
 
 /** Local calendar day, e.g. "2026-12-12". */
@@ -24,6 +25,9 @@ interface HistoryState {
   loaded: boolean;
   /** Day of the last free refill. */
   lastFreeRefill: string | null;
+  /** The first-run notice (play money only) has been acknowledged. */
+  welcomed: boolean;
+  acknowledgeWelcome(): void;
   load(): Promise<void>;
   remove(id: string): Promise<void>;
   clear(): Promise<void>;
@@ -33,6 +37,11 @@ export const useHistory = create<HistoryState>((set) => ({
   sessions: [],
   loaded: false,
   lastFreeRefill: null,
+  welcomed: true,
+  acknowledgeWelcome() {
+    set({ welcomed: true });
+    void storage().setItem(K.welcomed, true);
+  },
   async load() {
     set({ sessions: await storage().listSessions(), loaded: true });
   },
@@ -80,17 +89,18 @@ export function boot(): Promise<void> {
   return (booted ??= (async () => {
     const st = storage();
     try {
-      const [settings, wallet, lineup, inPlay, refill] = await Promise.all([
+      const [settings, wallet, lineup, inPlay, refill, welcomed] = await Promise.all([
         st.getItem<Partial<Settings>>(K.settings),
         st.getItem<number>(K.wallet),
         st.getItem<AiConfig[]>(K.lineup),
         st.getItem<number>(K.inPlay),
         st.getItem<string>(K.refill),
+        st.getItem<boolean>(K.welcomed),
       ]);
       if (settings) useSettings.getState().hydrate(settings);
       const w = (wallet ?? STARTING_WALLET) + (inPlay ?? 0);
       useLive.setState({ wallet: Math.round(w * 100) / 100, aiLineup: lineup ?? [] });
-      useHistory.setState({ lastFreeRefill: refill ?? null });
+      useHistory.setState({ lastFreeRefill: refill ?? null, welcomed: !!welcomed });
       if (inPlay) await st.setItem(K.inPlay, 0);
       await st.setItem(K.wallet, useLive.getState().wallet);
     } catch (e) {

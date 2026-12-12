@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { installAds } from './platform/ads/install';
 import { installNative, isNative, nativeReady } from './platform/native';
 import { boot } from './state/persist';
 import './styles/global.css';
@@ -21,6 +22,7 @@ async function start() {
   await installNative().catch((e) => console.warn('Native setup failed', e));
   await Promise.race([boot(), new Promise((r) => setTimeout(r, 1500))]).catch(() => undefined);
   render();
+  void installAds(isNative()).catch((e) => console.warn('Ads setup failed', e));
   if (!isNative() && 'serviceWorker' in navigator && import.meta.env.PROD) {
     const { registerSW } = await import('virtual:pwa-register');
     registerSW({ immediate: true });

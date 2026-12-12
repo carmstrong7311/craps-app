@@ -1,5 +1,7 @@
 import { describeRules } from '@craps/engine';
-import type { ReactNode } from 'react';
+import { useEffect, useReducer, useState, type ReactNode } from 'react';
+import { PrivacySheet } from '../components/PrivacySheet';
+import { ads, onAdsChange } from '../platform/ads/AdsService';
 import { RulesEditor } from '../components/RulesEditor';
 import { toast } from '../components/Toasts';
 import { fmt$ } from '../lib/format';
@@ -35,6 +37,12 @@ export function SettingsScreen() {
   const table = useLive((s) => s.table);
   const sessions = useHistory((s) => s.sessions);
   const clear = useHistory((s) => s.clear);
+  const [privacy, setPrivacy] = useState(false);
+  const [, rerender] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => {
+    const off = onAdsChange(rerender);
+    return () => void off();
+  }, []);
 
   return (
     <div className="page settings" data-testid="settings-screen">
@@ -106,6 +114,21 @@ export function SettingsScreen() {
           For entertainment and education only. No real money. Chips have no cash value and can&apos;t be
           bought, sold or cashed out.
         </p>
+        <div className="row" style={{ gap: 8 }}>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => setPrivacy(true)}
+            data-testid="privacy-policy"
+          >
+            Privacy policy
+          </button>
+          {ads().privacyOptionsAvailable && (
+            <button className="btn btn-ghost btn-sm" onClick={() => void ads().showPrivacyOptions()}>
+              Privacy choices (ads)
+            </button>
+          )}
+        </div>
+        {privacy && <PrivacySheet onClose={() => setPrivacy(false)} />}
         <p className="faint" style={{ fontSize: 12, marginBottom: 0 }}>
           Version {import.meta.env.VITE_APP_VERSION ?? '0.1.0'}
         </p>
