@@ -179,3 +179,9 @@ pnpm --filter @craps/web icons
 - **Privacy:** `ios/App/App/PrivacyInfo.xcprivacy` (tracking only with ATT consent; AdMob data types; UserDefaults and file-timestamp API reasons) is in the app target. The privacy policy is `public/privacy.html`, bundled for offline reading in Settings and served by the web app at `/privacy.html`. Replace the contact address before publishing.
 - **Disclaimers:** a one-time welcome notice, the start panel, the table footer, Settings → About, the privacy policy and the web manifest all say: "For entertainment and education only. No real money. Chips have no cash value."
 - **Busted at the table:** a note offers chips from the wallet, or the refills when the wallet is empty.
+
+### Milestone 9 (App Store checklist)
+
+- `docs/app-store.md` covers what to set before the first build (bundle id, signing, AdMob ids, blocking controls, SKAdNetwork list, privacy-policy hosting), App Store Connect copy with the disclaimer, the screenshot list, age-rating and App Privacy answers, review notes stating it's play money only, and a guideline cross-check.
+- **Store category** suggested as Games → Casino with Education secondary; the description and every screenshot carry the play-money disclaimer.
+- Items that need your accounts (Apple team, bundle id, AdMob app and units, privacy contact, hosting) are marked **(you)**; the app runs with placeholders and Google test ads until then.
