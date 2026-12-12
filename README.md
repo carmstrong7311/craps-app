@@ -161,6 +161,7 @@ pnpm --filter @craps/web icons
 ### Milestone 7 (iOS shell, native touches, PWA)
 
 - **One platform module.** `src/platform/native.ts` is loaded only inside the iOS app and swaps in Capacitor implementations: Haptics (light/medium impacts, success/warning notifications), exports through the native share sheet (files written to the cache directory first), storage in Preferences (small items) and Filesystem (one JSON file per session), a dark status bar, and the splash hidden after the first render. The web build keeps IndexedDB, downloads and `navigator.vibrate`.
+- **Dynamic Type.** In the iOS app the root font size follows the user's text-size setting (`-apple-system-body`), and the leaderboard, stats tables, history, settings and player sheets use `rem`, so they scale. The table layout is SVG and scales with zoom instead.
 - **Sounds** are synthesized with Web Audio (no audio files) in an `ambient` audio session, so they follow the silent switch and mix with music. The Sound toggle in Settings mutes them.
 - **Landscape-first iPhone layout.** In landscape on phones the tab bar becomes an icon rail on the left and the controls a column on the right, so the whole layout fits beside them. The app launches in landscape on iPhone; portrait is allowed (the table scrolls and zooms). iPad supports every orientation and multitasking.
 - **Info.plist:** landscape listed first, `arm64` required, `ITSAppUsesNonExemptEncryption = false`, light status bar. The AdMob and tracking keys arrive in milestone 8.

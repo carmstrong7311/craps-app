@@ -435,7 +435,7 @@
   margin-bottom: 6px;
 }
 .side-head h2 {
-  font-size: 15px;
+  font-size: 1rem;
   font-weight: 700;
   margin: 0;
   flex: 1;
@@ -444,20 +444,20 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 0.8rem;
   color: var(--muted);
   cursor: pointer;
 }
 .btn-xs {
   padding: 2px 7px;
-  font-size: 11px;
+  font-size: 0.7333rem;
   min-height: 24px;
 }
 .lb-scroll {
   overflow-x: auto;
 }
 table.lb {
-  font-size: 12px;
+  font-size: 0.8rem;
 }
 table.lb th,
 table.lb td {
@@ -494,7 +494,7 @@ table.lb td {
   line-height: 1.2;
 }
 .lb-strat {
-  font-size: 10.5px;
+  font-size: 0.7rem;
   color: var(--faint, #8a9a8f);
   font-weight: 400;
   max-width: 130px;
@@ -509,7 +509,7 @@ table.lb td {
   margin-left: 6px;
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 0.6667rem;
   border: 1px solid var(--line);
   color: var(--muted);
   vertical-align: middle;
@@ -560,10 +560,10 @@ table.lb td {
 }
 .strategy-name {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.9333rem;
 }
 .strategy-notes {
-  font-size: 12px;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 .swatches {
@@ -605,7 +605,7 @@ table.lb td {
   padding: 4px 4px 4px 10px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  font-size: 13px;
+  font-size: 0.8667rem;
 }
 
 /* ---------------- History & Settings (M6) ---------------- */
@@ -636,10 +636,10 @@ table.lb td {
   font-weight: 600;
 }
 .hist-meta {
-  font-size: 12px;
+  font-size: 0.8rem;
 }
 .hist-pnl {
-  font-size: 16px;
+  font-size: 1.0667rem;
   font-weight: 600;
   text-align: right;
 }
@@ -669,7 +669,7 @@ table.lb td {
   margin-bottom: 12px;
 }
 .section-title {
-  font-size: 18px;
+  font-size: 1.2rem;
   font-weight: 700;
   margin: 0 0 8px;
 }
@@ -691,7 +691,7 @@ table.lb td {
 }
 .setting-hint {
   display: block;
-  font-size: 12.5px;
+  font-size: 0.8333rem;
   color: var(--muted);
 }
 .setting-row input[type='checkbox'] {
