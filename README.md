@@ -16,6 +16,7 @@ A play-money craps app that ships as a web app and an iOS App Store app from one
 | `packages/engine`                                   | Pure TypeScript simulation engine and strategy library. No DOM, no React; runs in Node and the browser. |
 | `packages/engine/test/fixtures/original-engine.cjs` | The prototype's engine, extracted verbatim (`pnpm --filter @craps/engine extract-original`).            |
 | `packages/engine/test/golden/golden.json`           | Golden outputs recorded from the original engine (`pnpm --filter @craps/engine golden`).                |
+| `apps/web`                                          | React + Vite app: Strategy Lab, Live Table, History, Settings (web build and iOS web layer).            |
 | `craps-dashboard.html`                              | The original prototype.                                                                                 |
 
 ## Requirements
@@ -43,6 +44,14 @@ pnpm lint        # eslint
 
 ```bash
 pnpm build       # build every package
+```
+
+```bash
+pnpm --filter @craps/web dev       # web app at http://localhost:5173
+```
+
+```bash
+pnpm --filter @craps/web build     # static site in apps/web/dist
 ```
 
 CI (`.github/workflows/ci.yml`) runs lint, type-check and tests on every pull request.
@@ -75,3 +84,12 @@ CI (`.github/workflows/ci.yml`) runs lint, type-check and tests on every pull re
 - **500-roll shooter cap.** `runSession` stops a shooter after 500 rolls (a safety valve from the prototype). The Live Table has no cap; a 500-roll shooter is astronomically unlikely.
 - **AI exits.** A seat that hits its stop-loss or win goal takes its bets down and sits out with its P/L frozen (status `exited`), mirroring the simulator.
 - **Strategy registry.** `StrategyRegistry` / `strategyRegistry` is the extension point for v2 custom strategies; see [`docs/custom-strategies.md`](docs/custom-strategies.md).
+
+### Milestone 3 (Strategy Lab, web)
+
+- **No router dependency.** Four screens (Live Table, Strategy Lab, History, Settings) switch through a tiny Zustand store mirrored to `#/screen`. Hash URLs work on static hosting and inside Capacitor.
+- **Plain CSS, no Tailwind.** The prototype loaded Tailwind from a CDN; the app ships hand-written CSS built on the prototype's `:root` palette, so it works offline.
+- **Buy-in scales with the table minimum.** The Lab's buy-in is $3,000 × (table min / $25), so strategies keep the same bankroll in table units.
+- **Worker with fallback.** Simulations run in a module Web Worker (`src/lab/lab.worker.ts`); if workers are unavailable the same pure handler runs in-thread.
+- **Exports go through `saveFile`.** The web build downloads; the iOS build swaps in the native share sheet (milestone 7).
+- **Ads hook in early.** The Lab already renders `<Banner placement="lab">`, which is a no-op until ads are enabled (milestone 8).
