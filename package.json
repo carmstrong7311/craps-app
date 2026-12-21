@@ -1,0 +1,16 @@
+{
+  "name": "craps-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/engine.test.js",
+    "test:ui": "node --test tests/ui.test.js",
+    "test:all": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
