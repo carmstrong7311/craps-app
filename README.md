@@ -168,3 +168,14 @@ pnpm --filter @craps/web icons
 - **PWA** via `vite-plugin-pwa` (Workbox `generateSW`, auto-update). The service worker registers only on the web, never inside the iOS app.
 - **Icon** is an original design (two dice on felt), rendered by a script so it can be regenerated. Icons have no alpha channel, as App Store icons must not.
 - **CI** keeps Node 22; it doesn't run the Capacitor CLI. A Playwright test checks the app reloads and runs offline.
+
+### Milestone 8 (ads, privacy, disclaimers)
+
+- **`AdsService`** (`src/platform/ads/`) is the only way the app touches ads. Implementations: no-op (web default, dev, tests), AdMob (iOS, `@capacitor-community/admob`), AdSense (web, only with `VITE_WEB_ADS=adsense` plus `VITE_ADSENSE_CLIENT` / `VITE_ADSENSE_SLOT`; off by default and not used in v1).
+- **Consent order on iOS:** Google UMP consent (form only where required) → Apple ATT prompt (only if ads may be requested) → SDK init. Ads are personalised only when tracking is allowed; otherwise every request is non-personalised. If consent rules out ads entirely, the app runs ad-free. Users in consent regions get **Settings → Privacy choices**.
+- **Placements:** banners only on the Strategy Lab, History and Settings screens (a spacer keeps content clear of the native banner, above the bottom tab bar on portrait phones). Interstitials only right after you end a session, at most once every 10 minutes, not in the first 10 minutes after launch and not after sessions under 20 rolls (`adPolicy.ts`, unit-tested). Rewarded ads are optional and only give a play-money refill; the free daily refill is always there.
+- **Content:** ad requests are capped at the "PG" content rating; gambling / real-money casino categories must be blocked in the AdMob console (see `docs/app-store.md`).
+- **Ad unit ids** come from `VITE_ADMOB_BANNER_IOS`, `VITE_ADMOB_INTERSTITIAL_IOS` and `VITE_ADMOB_REWARDED_IOS` at build time; without them the app uses Google's public test units in test mode. `GADApplicationIdentifier` in `Info.plist` is Google's sample app id until you replace it.
+- **Privacy:** `ios/App/App/PrivacyInfo.xcprivacy` (tracking only with ATT consent; AdMob data types; UserDefaults and file-timestamp API reasons) is in the app target. The privacy policy is `public/privacy.html`, bundled for offline reading in Settings and served by the web app at `/privacy.html`. Replace the contact address before publishing.
+- **Disclaimers:** a one-time welcome notice, the start panel, the table footer, Settings → About, the privacy policy and the web manifest all say: "For entertainment and education only. No real money. Chips have no cash value."
+- **Busted at the table:** a note offers chips from the wallet, or the refills when the wallet is empty.

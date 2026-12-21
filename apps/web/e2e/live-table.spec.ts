@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { roll, sitDown } from './helpers';
+import { open, roll, sitDown } from './helpers';
 
 test('place bets by tapping, roll, and see P/L update', async ({ page }) => {
   await sitDown(page, 42);
@@ -45,7 +45,7 @@ test('contract bets cannot be removed', async ({ page }) => {
 });
 
 test('manual dice drive the table', async ({ page }) => {
-  await page.goto('./#/table');
+  await open(page, '#/table');
   await page.getByTestId('mode-manual').click();
   await page.getByTestId('start-session').click();
   await expect(page.getByTestId('session-seed')).toHaveText('manual');

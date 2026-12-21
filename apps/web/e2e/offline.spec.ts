@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { open } from './helpers';
 
 test('installable PWA works offline after the first visit', async ({ page, context }) => {
-  await page.goto('./#/table');
+  await open(page, '#/table');
   const manifest = await page.locator('link[rel=manifest]').getAttribute('href');
   expect(manifest).toBeTruthy();
   await page.evaluate(async () => {

@@ -46,6 +46,20 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>GADApplicationIdentifier</key>
+	<!-- Google's sample app id. Replace with your AdMob app id before release (docs/app-store.md). -->
+	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>Allowing tracking lets the ads in Craps Lab be more relevant to you. The game works the same either way, and chips are always play money.</string>
+	<key>SKAdNetworkItems</key>
+	<!-- Google's own network. Before release, add the current third-party buyer list from
+	     https://developers.google.com/admob/ios/3p-skadnetworks (docs/app-store.md). -->
+	<array>
+		<dict>
+			<key>SKAdNetworkIdentifier</key>
+			<string>cstr6suwn9.skadnetwork</string>
+		</dict>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIStatusBarStyle</key>

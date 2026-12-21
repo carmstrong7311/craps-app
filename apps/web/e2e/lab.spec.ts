@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { open } from './helpers';
 
 test('Strategy Lab runs and exports CSV and PNG', async ({ page }) => {
-  await page.goto('./#/lab');
+  await open(page, '#/lab');
   await page.getByTestId('seed-input').fill('2024');
   await page.getByTestId('n-sessions').fill('50');
   await page.getByTestId('run-btn').click();
