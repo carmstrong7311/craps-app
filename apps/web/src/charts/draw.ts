@@ -495,3 +495,44 @@ export function chartPng(
     cv.toBlob((b) => (b ? res(b) : rej(new Error('PNG export failed'))), 'image/png'),
   );
 }
+
+// ---------------------------------------------------------------- sparkline
+
+/** Tiny P/L lines for list rows: no axes, a break-even rule, human on top. */
+export function drawMini(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  series: readonly TraceSeries[],
+) {
+  ctx.clearRect(0, 0, W, H);
+  let maxRoll = 1,
+    lo = 0,
+    hi = 0;
+  for (const s of series)
+    for (const p of s.points) {
+      if (p.roll > maxRoll) maxRoll = p.roll;
+      if (p.pnl < lo) lo = p.pnl;
+      if (p.pnl > hi) hi = p.pnl;
+    }
+  if (hi === lo) hi = lo + 1;
+  const pad = 3;
+  const X = (r: number) => pad + (r / maxRoll) * (W - 2 * pad);
+  const Y = (v: number) => pad + (H - 2 * pad) * (1 - (v - lo) / (hi - lo));
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.setLineDash([2, 3]);
+  ctx.beginPath();
+  ctx.moveTo(0, Y(0));
+  ctx.lineTo(W, Y(0));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const ordered = [...series].sort((a, b) => Number(!!a.emphasis) - Number(!!b.emphasis));
+  for (const s of ordered) {
+    if (!s.points.length) continue;
+    ctx.strokeStyle = s.emphasis ? s.color : hexA(s.color, 0.7);
+    ctx.lineWidth = s.emphasis ? 2 : 1;
+    ctx.beginPath();
+    s.points.forEach((p, i) => (i ? ctx.lineTo(X(p.roll), Y(p.pnl)) : ctx.moveTo(X(p.roll), Y(p.pnl))));
+    ctx.stroke();
+  }
+}

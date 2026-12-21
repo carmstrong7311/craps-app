@@ -1,4 +1,3 @@
-import type { RollRecord } from '@craps/engine';
 import { ManualDice } from '@craps/engine';
 import { useEffect, useState } from 'react';
 import { fmt$, fmtMoney, pnlClass, pnlIcon } from '../lib/format';
@@ -13,18 +12,8 @@ import { TableLayout } from './TableLayout';
 import type { SpotId } from './spots';
 import { SidePanel } from './SidePanel';
 import { SessionSummary } from './SessionSummary';
+import { describeRoll } from './describe';
 import { StartPanel } from './StartPanel';
-
-export function describeRoll(r: RollRecord): string {
-  if (r.sevenOut) return 'Seven out';
-  if (r.madePoint) return `Winner! Point ${r.sum} made`;
-  if (r.established) return `Point is ${r.sum}`;
-  if (r.phaseBefore === 'comeout') {
-    if (r.sum === 7 || r.sum === 11) return `${r.sum}: front-line winner`;
-    if ([2, 3, 12].includes(r.sum)) return `Craps ${r.sum}`;
-  }
-  return `${r.sum}${r.d1 === r.d2 && [4, 6, 8, 10].includes(r.sum) ? ' the hard way' : ''}`;
-}
 
 export function LiveTableScreen() {
   const s = useLive();

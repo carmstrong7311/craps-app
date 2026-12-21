@@ -1,4 +1,4 @@
-import { describeRules, type Table } from '@craps/engine';
+import { describeRules, type TableRules } from '@craps/engine';
 import { useCallback, useMemo } from 'react';
 import { ChartCanvas } from '../components/ChartCanvas';
 import { drawLine, type LineData } from '../charts/draw';
@@ -6,7 +6,7 @@ import { applyLabHandoff } from '../lab/labStore';
 import { fmt$, fmtSigned, pnlClass, pnlIcon } from '../lib/format';
 import { useNav } from '../state/nav';
 import { useSettings } from '../state/settings';
-import { useLive, type SessionMeta } from './liveStore';
+import { useLive } from './liveStore';
 import { bestSeats, seatSeries, summarizeSeat, type SeatSummary } from './seatStats';
 
 function Signed({ v }: { v: number }) {
@@ -20,11 +20,11 @@ function Signed({ v }: { v: number }) {
 
 const pct = (x: number | null) => (x == null ? '—' : (x * 100).toFixed(2) + '%');
 
-/** Send a finished session's seed and AI strategies to the Strategy Lab. */
-export function runInLab(meta: SessionMeta, table: Table): boolean {
-  if (meta.seed == null) return false;
-  useSettings.getState().setRules(meta.rules);
-  applyLabHandoff({ seed: meta.seed, strategyIds: table.aiSeats.map((s) => s.strategy!.id) });
+/** Send a session's rules, seed and AI strategies to the Strategy Lab. */
+export function runInLab(rules: TableRules, seed: number | null, strategyIds: string[]): boolean {
+  if (seed == null) return false;
+  useSettings.getState().setRules(rules);
+  applyLabHandoff({ seed, strategyIds });
   useNav.getState().go('lab');
   return true;
 }
@@ -161,7 +161,13 @@ export function SessionSummary() {
         <button
           className="btn"
           disabled={meta.seed == null || !table.aiSeats.length}
-          onClick={() => runInLab(meta, table)}
+          onClick={() =>
+            runInLab(
+              meta.rules,
+              meta.seed,
+              table.aiSeats.map((s) => s.strategy!.id),
+            )
+          }
           data-testid="run-in-lab"
           title={
             meta.seed == null

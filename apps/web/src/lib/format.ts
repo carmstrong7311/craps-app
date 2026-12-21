@@ -40,3 +40,13 @@ export const pnlIcon = (v: number): string => (v > 0 ? '▲' : v < 0 ? '▼' : '
 export const pnlClass = (v: number): string => (v > 0 ? 'pnl-pos' : v < 0 ? 'pnl-neg' : '');
 
 export const randomSeed = (): number => Math.floor(Math.random() * 4294967296) >>> 0;
+
+/** Short local date and time, e.g. "Dec 12, 2026, 9:41 PM". */
+export const fmtDate = (t: number) =>
+  new Date(t).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });

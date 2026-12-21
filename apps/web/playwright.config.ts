@@ -21,7 +21,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `pnpm exec vite build && pnpm exec vite preview --port ${PORT} --strictPort`,
+    command: `pnpm exec vite build && pnpm exec vite preview --port ${PORT} --strictPort --bypass-lock`,
     port: PORT,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

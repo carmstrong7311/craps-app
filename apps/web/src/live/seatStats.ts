@@ -2,7 +2,10 @@ import { r2, type RollRecord, type Seat, type Table } from '@craps/engine';
 import type { TracePt, TraceSeries } from '../charts/draw';
 
 /** Cumulative P/L points for a seat, aligned to table roll numbers (starts at 0). */
-export function seatPoints(seat: Seat, log: readonly RollRecord[]): TracePt[] {
+export function seatPoints(
+  seat: Pick<Seat, 'joinedAtRoll' | 'series'>,
+  log: readonly Pick<RollRecord, 'shooter' | 'sum' | 'sevenOut'>[],
+): TracePt[] {
   const pts: TracePt[] = [{ roll: seat.joinedAtRoll, pnl: 0 }];
   seat.series.forEach((pnl, i) => {
     const rec = log[seat.joinedAtRoll + i];

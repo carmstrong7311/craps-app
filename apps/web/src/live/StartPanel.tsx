@@ -5,6 +5,7 @@ import { fmt$ } from '../lib/format';
 import { scaledBuyIn, useSettings } from '../state/settings';
 import { strategyRegistry } from '@craps/engine';
 import { AddPlayerSheet } from './AddPlayerSheet';
+import { Refill } from '../settings/Refill';
 import { useLive, type DiceMode } from './liveStore';
 
 /** Choose dice mode, seed and buy-in, then sit down. */
@@ -147,7 +148,10 @@ export function StartPanel({ preset }: { preset?: { seed?: number } }) {
         )}
         {!canStart && (
           <div className="note-gold">
-            You need at least {fmt$(rules.tableMin)} in your wallet. Refill it from Settings.
+            You need at least {fmt$(rules.tableMin)} in your wallet.
+            <div style={{ marginTop: 8 }}>
+              <Refill compact />
+            </div>
           </div>
         )}
         <details style={{ marginTop: 16 }}>
