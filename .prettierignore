@@ -1,0 +1,6 @@
+craps-dashboard.html
+packages/engine/test/fixtures/
+packages/engine/test/golden/
+pnpm-lock.yaml
+**/dist/
+apps/web/ios/
