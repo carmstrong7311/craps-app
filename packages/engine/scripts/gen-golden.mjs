@@ -16,9 +16,33 @@ const require = createRequire(import.meta.url);
 const E = require('../test/fixtures/original-engine.cjs');
 
 export const CONFIGS = [
-  { name: 'base', bankroll: 3000, shooters: 10, stopLoss: 0, winGoal: 0, nSessions: 250, seeds: [1, 42, 2024, 3735928559] },
-  { name: 'exits', bankroll: 3000, shooters: 10, stopLoss: 500, winGoal: 750, nSessions: 250, seeds: [7, 99] },
-  { name: 'short-bankroll', bankroll: 600, shooters: 20, stopLoss: 0, winGoal: 0, nSessions: 120, seeds: [5] },
+  {
+    name: 'base',
+    bankroll: 3000,
+    shooters: 10,
+    stopLoss: 0,
+    winGoal: 0,
+    nSessions: 250,
+    seeds: [1, 42, 2024, 3735928559],
+  },
+  {
+    name: 'exits',
+    bankroll: 3000,
+    shooters: 10,
+    stopLoss: 500,
+    winGoal: 750,
+    nSessions: 250,
+    seeds: [7, 99],
+  },
+  {
+    name: 'short-bankroll',
+    bankroll: 600,
+    shooters: 20,
+    stopLoss: 0,
+    winGoal: 0,
+    nSessions: 120,
+    seeds: [5],
+  },
 ];
 
 const out = { generatedFrom: 'craps-dashboard.html (original engine)', configs: [] };
@@ -27,7 +51,14 @@ for (const c of CONFIGS) {
   for (const strat of E.STRATEGIES) {
     const perSeed = [];
     for (const seed of c.seeds) {
-      const cfg = { seed, nSessions: c.nSessions, bankroll: c.bankroll, shooters: c.shooters, stopLoss: c.stopLoss, winGoal: c.winGoal };
+      const cfg = {
+        seed,
+        nSessions: c.nSessions,
+        bankroll: c.bankroll,
+        shooters: c.shooters,
+        stopLoss: c.stopLoss,
+        winGoal: c.winGoal,
+      };
       const sim = E.simulate(strat, cfg);
       const summary = E.summarize(sim);
       const tr = E.runSessionTrace(strat, cfg);
@@ -41,7 +72,14 @@ for (const c of CONFIGS) {
           shooters: tr.shooters,
           exit: tr.exit,
           // compact points: [roll, pnl, shooter, dice, sevenOut(0/1), exit]
-          points: tr.points.map((p) => [p.roll, p.pnl, p.shooter, p.dice, p.sevenOut ? 1 : 0, p.exit ?? null]),
+          points: tr.points.map((p) => [
+            p.roll,
+            p.pnl,
+            p.shooter,
+            p.dice,
+            p.sevenOut ? 1 : 0,
+            p.exit ?? null,
+          ]),
         },
       });
     }

@@ -13,7 +13,15 @@ export type BetType =
   | 'hard'
   | 'field'
   | 'yo'
-  | 'boxcars';
+  | 'boxcars'
+  // one-roll propositions (always working)
+  | 'any7'
+  | 'anycraps'
+  | 'three'
+  | 'aces'
+  | 'horn'
+  | 'ce'
+  | 'hop';
 
 export interface Bet {
   type: BetType;
@@ -25,12 +33,15 @@ export interface Bet {
   point?: number | null;
   /** Explicit working flag for come-out behaviour (see Hand docs). */
   working?: boolean;
+  /** Hop bets: the two dice faces, low first (e.g. [2, 4] or [3, 3]). */
+  hop?: readonly [number, number];
 }
 
 export interface BetOpts {
   num?: number | null;
   point?: number | null;
   working?: boolean;
+  hop?: readonly [number, number];
 }
 
 export type BetResult = 'win' | 'lose' | 'push' | 'travel';

@@ -25,13 +25,15 @@ const passOdds = defineStrategy({
   id: 'pass_odds',
   name: 'Pass Line + Single Odds',
   minStart: 50,
-  notes: '$25 pass line, $25 single odds behind every point (true-odds payout, fractional cents allowed on 5/9).',
+  notes:
+    '$25 pass line, $25 single odds behind every point (true-odds payout, fractional cents allowed on 5/9).',
   beforeRoll(h) {
     if (h.phase === 'comeout') {
       if (!h.live((b) => b.type === 'pass').length) h.bet('pass', 25);
       return;
     }
-    if (hasPassOnPoint(h) && !h.live((b) => b.type === 'passodds').length) h.bet('passodds', 25, { point: h.point });
+    if (hasPassOnPoint(h) && !h.live((b) => b.type === 'passodds').length)
+      h.bet('passodds', 25, { point: h.point });
   },
 });
 
@@ -67,7 +69,8 @@ const dpOdds = defineStrategy({
   id: 'dp_odds',
   name: "Don't Pass + Single Odds",
   minStart: 75,
-  notes: "$25 don't pass; lays single odds to win $25 behind every point ($50 vs 4/10, $37.50 vs 5/9, $30 vs 6/8).",
+  notes:
+    "$25 don't pass; lays single odds to win $25 behind every point ($50 vs 4/10, $37.50 vs 5/9, $30 vs 6/8).",
   beforeRoll(h) {
     if (h.phase === 'comeout') {
       if (!h.live((b) => b.type === 'dontpass').length) h.bet('dontpass', 25);
@@ -107,7 +110,8 @@ const molly = defineStrategy({
       if (!h.live((b) => b.type === 'pass').length) h.bet('pass', 25);
       return;
     }
-    if (hasPassOnPoint(h) && !h.live((b) => b.type === 'passodds').length) h.bet('passodds', 25, { point: h.point });
+    if (hasPassOnPoint(h) && !h.live((b) => b.type === 'passodds').length)
+      h.bet('passodds', 25, { point: h.point });
     const pts = (hasPassOnPoint(h) ? 1 : 0) + h.live((b) => b.type === 'come' && b.num != null).length;
     if (pts < 3 && !h.live((b) => b.type === 'come' && b.num == null).length) h.bet('come', 25);
   },
@@ -181,7 +185,8 @@ const arnold = defineStrategy({
   id: 'arnold',
   name: 'The Arnold',
   minStart: 125,
-  notes: "$25 pass line; $100 Don't Come after the point; then $25 Come bets every roll while the DC is up. DC replaced at $100 whenever it falls.",
+  notes:
+    "$25 pass line; $100 Don't Come after the point; then $25 Come bets every roll while the DC is up. DC replaced at $100 whenever it falls.",
   beforeRoll(h) {
     if (h.phase === 'comeout') {
       if (!h.live((b) => b.type === 'pass').length) h.bet('pass', 25);
@@ -192,7 +197,8 @@ const arnold = defineStrategy({
       h.bet('dontcome', 100);
       return;
     }
-    if (dc.some((b) => b.num != null) && !h.live((b) => b.type === 'come' && b.num == null).length) h.bet('come', 25);
+    if (dc.some((b) => b.num != null) && !h.live((b) => b.type === 'come' && b.num == null).length)
+      h.bet('come', 25);
   },
 });
 
@@ -205,7 +211,8 @@ const bruce = defineStrategy({
   beforeRoll(h) {
     if (h.phase !== 'comeout') return;
     if (!h.live((b) => b.type === 'dontpass').length) h.bet('dontpass', 25);
-    for (const n of BOX) if (!h.live((b) => b.type === 'lay' && b.num === n).length) h.bet('lay', 30, { num: n });
+    for (const n of BOX)
+      if (!h.live((b) => b.type === 'lay' && b.num === n).length) h.bet('lay', 30, { num: n });
     if (!h.live((b) => b.type === 'yo').length) h.bet('yo', 2);
     if (!h.live((b) => b.type === 'boxcars').length) h.bet('boxcars', 1);
   },
@@ -233,7 +240,8 @@ function atmPointPhase(h: HandView): void {
     h.bet('field', 25);
   } else if (h.phase === 'point' && !h.over) {
     const f = h.events.find((e) => e.bet.type === 'field');
-    if (f && (f.result === 'win' || (f.result === 'lose' && [5, 6, 8].includes(h.last!.s)))) h.bet('field', 25);
+    if (f && (f.result === 'win' || (f.result === 'lose' && [5, 6, 8].includes(h.last!.s))))
+      h.bet('field', 25);
   }
   if (h.justMadePoint) {
     takeAllPlace(h);
@@ -283,7 +291,10 @@ const dsAtmLight = defineStrategy({
   },
 });
 
-const doubleLux = defineStrategy<Record<string, never>, { stage: string; pressed: Record<number, boolean>; alt: boolean }>({
+const doubleLux = defineStrategy<
+  Record<string, never>,
+  { stage: string; pressed: Record<number, boolean>; alt: boolean }
+>({
   id: 'double_lux',
   name: 'Double-Lux Slide',
   minStart: 202,
@@ -854,7 +865,8 @@ const lay410 = defineStrategy({
     if (h.over) return;
     if (h.phase === 'point')
       for (const n of [4, 10])
-        if (!h.live((b) => b.type === 'lay' && b.num === n).length) h.bet('lay', 100, { num: n, working: false });
+        if (!h.live((b) => b.type === 'lay' && b.num === n).length)
+          h.bet('lay', 100, { num: n, working: false });
   },
 });
 
@@ -868,7 +880,8 @@ const lay68 = defineStrategy({
     if (h.over) return;
     if (h.phase === 'point')
       for (const n of [6, 8])
-        if (!h.live((b) => b.type === 'lay' && b.num === n).length) h.bet('lay', 60, { num: n, working: false });
+        if (!h.live((b) => b.type === 'lay' && b.num === n).length)
+          h.bet('lay', 60, { num: n, working: false });
   },
 });
 
@@ -882,7 +895,8 @@ const insideOutside = defineStrategy({
     if (h.over) return;
     if (h.phase === 'point') {
       for (const n of [4, 10])
-        if (!h.live((b) => b.type === 'lay' && b.num === n).length) h.bet('lay', 100, { num: n, working: false });
+        if (!h.live((b) => b.type === 'lay' && b.num === n).length)
+          h.bet('lay', 100, { num: n, working: false });
       for (const n of [6, 8]) if (!placedOn(h, n)) h.bet('place', 30, { num: n, working: false });
     }
   },
@@ -898,7 +912,8 @@ const colorUp = defineStrategy({
     if (h.over) return;
     if (h.phase === 'point') {
       for (const n of [4, 10])
-        if (!h.live((b) => b.type === 'lay' && b.num === n).length) h.bet('lay', 100, { num: n, working: false });
+        if (!h.live((b) => b.type === 'lay' && b.num === n).length)
+          h.bet('lay', 100, { num: n, working: false });
       for (const [n, a] of [
         [5, 25],
         [9, 25],

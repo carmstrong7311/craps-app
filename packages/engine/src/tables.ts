@@ -4,11 +4,32 @@ export type BoxNumber = (typeof BOX)[number];
 export type HardNumber = 4 | 6 | 8 | 10;
 
 /** Place bets pay 9:5 on 4/10, 7:5 on 5/9, 7:6 on 6/8. */
-export const PLACE_PAY: Readonly<Record<number, number>> = { 4: 9 / 5, 5: 7 / 5, 6: 7 / 6, 8: 7 / 6, 9: 7 / 5, 10: 9 / 5 };
+export const PLACE_PAY: Readonly<Record<number, number>> = {
+  4: 9 / 5,
+  5: 7 / 5,
+  6: 7 / 6,
+  8: 7 / 6,
+  9: 7 / 5,
+  10: 9 / 5,
+};
 /** True odds for taking odds (and for buy bets). */
-export const ODDS_PAY: Readonly<Record<number, number>> = { 4: 2, 5: 3 / 2, 6: 6 / 5, 8: 6 / 5, 9: 3 / 2, 10: 2 };
+export const ODDS_PAY: Readonly<Record<number, number>> = {
+  4: 2,
+  5: 3 / 2,
+  6: 6 / 5,
+  8: 6 / 5,
+  9: 3 / 2,
+  10: 2,
+};
 /** True odds for laying odds (and for lay bets). */
-export const LAY_PAY: Readonly<Record<number, number>> = { 4: 1 / 2, 5: 2 / 3, 6: 5 / 6, 8: 5 / 6, 9: 2 / 3, 10: 1 / 2 };
+export const LAY_PAY: Readonly<Record<number, number>> = {
+  4: 1 / 2,
+  5: 2 / 3,
+  6: 5 / 6,
+  8: 5 / 6,
+  9: 2 / 3,
+  10: 1 / 2,
+};
 /** Hardway payouts (to 1). */
 export const HARD_PAY: Readonly<Record<number, number>> = { 4: 7, 6: 9, 8: 9, 10: 7 };
 /** Legal place-bet units. */

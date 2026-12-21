@@ -10,7 +10,12 @@ export function placedOn(h: HandView, n: number): Bet | null {
 }
 
 /** Place (or buy) every row of `spec` that is not excluded and not already covered. */
-export function placeAcross(h: HandView, spec: readonly PlaceRow[], exclude: readonly number[] = [], working = false): void {
+export function placeAcross(
+  h: HandView,
+  spec: readonly PlaceRow[],
+  exclude: readonly number[] = [],
+  working = false,
+): void {
   for (const row of spec) {
     const [n, amt, kind] = row;
     if (exclude.includes(n)) continue;

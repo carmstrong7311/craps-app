@@ -52,7 +52,10 @@ export function summarize(sim: SimResult): Summary {
 }
 
 /** Paired difference of B − A on common random numbers (Δ rows in the Lab). */
-export function pairedDelta(a: readonly number[], b: readonly number[]): { mean: number; se: number; beats: number } {
+export function pairedDelta(
+  a: readonly number[],
+  b: readonly number[],
+): { mean: number; se: number; beats: number } {
   const n = Math.min(a.length, b.length);
   let sum = 0,
     sum2 = 0,
