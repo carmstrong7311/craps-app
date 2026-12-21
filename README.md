@@ -161,6 +161,7 @@ pnpm --filter @craps/web icons
 ### Milestone 7 (iOS shell, native touches, PWA)
 
 - **One platform module.** `src/platform/native.ts` is loaded only inside the iOS app and swaps in Capacitor implementations: Haptics (light/medium impacts, success/warning notifications), exports through the native share sheet (files written to the cache directory first), storage in Preferences (small items) and Filesystem (one JSON file per session), a dark status bar, and the splash hidden after the first render. The web build keeps IndexedDB, downloads and `navigator.vibrate`.
+- **Dynamic Type.** In the iOS app the root font size follows the user's text-size setting (`-apple-system-body`), and the leaderboard, stats tables, history, settings and player sheets use `rem`, so they scale. The table layout is SVG and scales with zoom instead.
 - **Sounds** are synthesized with Web Audio (no audio files) in an `ambient` audio session, so they follow the silent switch and mix with music. The Sound toggle in Settings mutes them.
 - **Landscape-first iPhone layout.** In landscape on phones the tab bar becomes an icon rail on the left and the controls a column on the right, so the whole layout fits beside them. The app launches in landscape on iPhone; portrait is allowed (the table scrolls and zooms). iPad supports every orientation and multitasking.
 - **Info.plist:** landscape listed first, `arm64` required, `ITSAppUsesNonExemptEncryption = false`, light status bar. The AdMob and tracking keys arrive in milestone 8.
@@ -179,3 +180,9 @@ pnpm --filter @craps/web icons
 - **Privacy:** `ios/App/App/PrivacyInfo.xcprivacy` (tracking only with ATT consent; AdMob data types; UserDefaults and file-timestamp API reasons) is in the app target. The privacy policy is `public/privacy.html`, bundled for offline reading in Settings and served by the web app at `/privacy.html`. Replace the contact address before publishing.
 - **Disclaimers:** a one-time welcome notice, the start panel, the table footer, Settings → About, the privacy policy and the web manifest all say: "For entertainment and education only. No real money. Chips have no cash value."
 - **Busted at the table:** a note offers chips from the wallet, or the refills when the wallet is empty.
+
+### Milestone 9 (App Store checklist)
+
+- `docs/app-store.md` covers what to set before the first build (bundle id, signing, AdMob ids, blocking controls, SKAdNetwork list, privacy-policy hosting), App Store Connect copy with the disclaimer, the screenshot list, age-rating and App Privacy answers, review notes stating it's play money only, and a guideline cross-check.
+- **Store category** suggested as Games → Casino with Education secondary; the description and every screenshot carry the play-money disclaimer.
+- Items that need your accounts (Apple team, bundle id, AdMob app and units, privacy contact, hosting) are marked **(you)**; the app runs with placeholders and Google test ads until then.
