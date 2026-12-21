@@ -16,17 +16,16 @@ The Live Table already records the human seat's bet actions per roll (session hi
 ```ts
 interface RuleStrategySpec {
   version: 1;
-  id: string;            // 'custom:<uuid>'
+  id: string; // 'custom:<uuid>'
   name: string;
-  minStart: number;      // in $25-table dollars
+  minStart: number; // in $25-table dollars
   rules: Rule[];
 }
 
-type Rule =
-  | { when: Trigger; do: Action[] }
+type Rule = { when: Trigger; do: Action[] };
 
 type Trigger =
-  | { kind: 'comeout' }                    // before a come-out roll
+  | { kind: 'comeout' } // before a come-out roll
   | { kind: 'pointEstablished'; points?: number[] }
   | { kind: 'pointMade' }
   | { kind: 'betWon'; betType: BetType; num?: number }

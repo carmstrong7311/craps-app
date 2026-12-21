@@ -93,3 +93,15 @@ CI (`.github/workflows/ci.yml`) runs lint, type-check and tests on every pull re
 - **Worker with fallback.** Simulations run in a module Web Worker (`src/lab/lab.worker.ts`); if workers are unavailable the same pure handler runs in-thread.
 - **Exports go through `saveFile`.** The web build downloads; the iOS build swaps in the native share sheet (milestone 7).
 - **Ads hook in early.** The Lab already renders `<Banner placement="lab">`, which is a no-op until ads are enabled (milestone 8).
+
+### Milestone 4 (Live Table)
+
+- **Play-money wallet.** You start with a $10,000 play-money wallet (stored on device from milestone 6). Each session buys in from it (default $3,000 × table min / $25) and returns your chips at the end. "+ Chips" moves more from the wallet mid-session. Nothing in the wallet has cash value.
+- **Dice mode is fixed per session.** Pick seeded or manual dice on the start panel; the seed is shown in the status bar so the session can be rerun.
+- **Spots on the layout.** The strip above each box number holds your lay bets and don't-come bets that moved there; the strip below holds come/don't-come odds. Place and buy bets share the box (the chip tag says which).
+- **Press.** "Press 1 unit" adds the smallest legal bet of that kind at this table (for odds: one flat bet's worth). "Full press" doubles the bet. With auto-round on, both round to a legal amount.
+- **Rebet** repeats the bets you had down on the last come-out roll that aren't down now. It skips come/don't-come bets and odds, which depend on where earlier bets travelled.
+- **Undo** works only for chips placed since the last roll.
+- **The bet menu stays open** after press/remove so you can repeat; "Max odds" closes it.
+- **Auto-roll pauses** when you have no bets down, so it never rolls past a decision you need to make.
+- **Keyboard:** R rolls, U undoes; every spot is a focusable button (Enter bets, Shift+Enter opens the menu).

@@ -1,4 +1,5 @@
 import { LabScreen } from './lab/LabScreen';
+import { LiveTableScreen } from './live/LiveTableScreen';
 import { Toasts } from './components/Toasts';
 import { useNav, type Screen } from './state/nav';
 
@@ -32,7 +33,8 @@ export function App() {
       </nav>
       <main className="main">
         {screen === 'lab' && <LabScreen />}
-        {screen !== 'lab' && <div className="page faint">Coming soon.</div>}
+        {screen === 'table' && <LiveTableScreen />}
+        {(screen === 'history' || screen === 'settings') && <div className="page faint">Coming soon.</div>}
       </main>
       <Toasts />
     </div>
