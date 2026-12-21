@@ -700,3 +700,115 @@ table.lb td {
   accent-color: var(--gold);
   flex: none;
 }
+
+/* ---------------- iPhone landscape: rail | table | controls (M7) ---------------- */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app {
+    flex-direction: row;
+  }
+  .tabbar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 6px;
+    width: calc(56px + var(--safe-left));
+    padding: 8px 4px 8px calc(4px + var(--safe-left));
+    border-bottom: 0;
+    border-right: 1px solid var(--line);
+  }
+  .tab {
+    width: 46px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+    font-size: 18px;
+  }
+  .tab .tab-icon + span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .main {
+    min-width: 0;
+  }
+  .live {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 132px;
+    grid-template-areas:
+      'status controls'
+      'body controls'
+      'foot foot';
+    align-items: start;
+    padding-right: calc(6px + var(--safe-right));
+    gap: 6px;
+  }
+  .live > .status-bar {
+    grid-area: status;
+    gap: 2px 14px;
+  }
+  .live > .live-body {
+    grid-area: body;
+  }
+  .live > .controls {
+    grid-area: controls;
+    align-self: start;
+    position: sticky;
+    top: 6px;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px 6px calc(8px + var(--safe-bottom));
+    max-height: calc(100dvh - 12px);
+    overflow-y: auto;
+  }
+  .live > .disclaimer {
+    grid-area: foot;
+    display: block;
+  }
+  .table-svg {
+    min-width: 0;
+  }
+  .controls .chip-rack {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    justify-items: center;
+    gap: 6px 2px;
+  }
+  .controls .rack-chip {
+    width: 36px;
+    height: 36px;
+    font-size: 11px;
+  }
+  .controls .ctl-group {
+    justify-content: center;
+    gap: 4px;
+  }
+  .controls .ctl-group .btn-sm {
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+  .controls .roll-btn {
+    width: 100%;
+  }
+  .controls > .ctl-group:has(.roll-btn) {
+    order: -1;
+  }
+  .live > .status-bar .stat-v {
+    font-size: 13px;
+  }
+  .live > .status-bar .btn-sm {
+    padding: 3px 8px;
+    min-height: 28px;
+  }
+  .controls .die-picker {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}

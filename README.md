@@ -21,8 +21,9 @@ A play-money craps app that ships as a web app and an iOS App Store app from one
 
 ## Requirements
 
-- Node 22.12+
+- Node 22.12+ for the web app and tests; **Node 24+ for the iOS commands** (the Capacitor 9 CLI requires it)
 - pnpm 10 (`corepack enable` or `npm i -g pnpm`)
+- For iOS: a Mac with Xcode 16+ (iOS 16 deployment target; Swift Package Manager, no CocoaPods)
 
 ## Run, test, build
 
@@ -61,6 +62,30 @@ pnpm --filter @craps/web e2e       # Playwright: builds, serves on :4174, runs d
 The e2e tests need Chromium for Playwright (`pnpm --filter @craps/web exec playwright install chromium` once on a new machine).
 
 CI (`.github/workflows/ci.yml`) runs lint, type-check, unit tests and the Playwright suite on every pull request.
+
+### iOS (Capacitor)
+
+The Xcode project lives in `apps/web/ios` and wraps the built web app.
+
+```bash
+pnpm --filter @craps/web ios:sync   # build the web app and copy it + plugins into the Xcode project
+```
+
+```bash
+pnpm --filter @craps/web ios:open   # open in Xcode, then pick a simulator or device and Run
+```
+
+Run `ios:sync` after every web change and after `pnpm install` (it rewrites `ios/App/CapApp-SPM/Package.swift` with your local plugin paths). Set your signing team in Xcode and change the bundle id (`appId` in `apps/web/capacitor.config.ts`, plus the Xcode target) before archiving.
+
+### Web deploy (PWA)
+
+`pnpm --filter @craps/web build` writes a static site to `apps/web/dist` with a service worker and web manifest. Host it on any static host (GitHub Pages, Netlify, Vercel); it works from a sub-path because asset URLs are relative. After the first visit it runs offline and can be installed to the home screen.
+
+App icon, iOS splash and PWA icons are rendered from `apps/web/assets/icon.svg`:
+
+```bash
+pnpm --filter @craps/web icons
+```
 
 ### Golden tests
 
@@ -132,3 +157,14 @@ CI (`.github/workflows/ci.yml`) runs lint, type-check, unit tests and the Playwr
 - **Free daily refill** tops your chips (wallet plus chips at the table) back up to $10,000 once per local calendar day, only when you're below that. It is on the start panel when you can't cover the table minimum, and in Settings. Milestone 8 adds an optional rewarded-ad refill alongside it; the free one stays.
 - **Settings changes during a session** apply from the next session; the running table keeps the rules it started with.
 - **Boot.** The app waits for saved data (at most 1.5 s) before first render so the wallet can't be used before it's loaded.
+
+### Milestone 7 (iOS shell, native touches, PWA)
+
+- **One platform module.** `src/platform/native.ts` is loaded only inside the iOS app and swaps in Capacitor implementations: Haptics (light/medium impacts, success/warning notifications), exports through the native share sheet (files written to the cache directory first), storage in Preferences (small items) and Filesystem (one JSON file per session), a dark status bar, and the splash hidden after the first render. The web build keeps IndexedDB, downloads and `navigator.vibrate`.
+- **Sounds** are synthesized with Web Audio (no audio files) in an `ambient` audio session, so they follow the silent switch and mix with music. The Sound toggle in Settings mutes them.
+- **Landscape-first iPhone layout.** In landscape on phones the tab bar becomes an icon rail on the left and the controls a column on the right, so the whole layout fits beside them. The app launches in landscape on iPhone; portrait is allowed (the table scrolls and zooms). iPad supports every orientation and multitasking.
+- **Info.plist:** landscape listed first, `arm64` required, `ITSAppUsesNonExemptEncryption = false`, light status bar. The AdMob and tracking keys arrive in milestone 8.
+- **Bundle id** is a placeholder (`com.crapslab.app`); change it to your own.
+- **PWA** via `vite-plugin-pwa` (Workbox `generateSW`, auto-update). The service worker registers only on the web, never inside the iOS app.
+- **Icon** is an original design (two dice on felt), rendered by a script so it can be regenerated. Icons have no alpha channel, as App Store icons must not.
+- **CI** keeps Node 22; it doesn't run the Capacitor CLI. A Playwright test checks the app reloads and runs offline.
