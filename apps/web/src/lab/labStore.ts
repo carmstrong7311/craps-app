@@ -99,3 +99,24 @@ export interface LabHandoff {
   seed: number;
   strategyIds: string[];
 }
+
+/**
+ * Load a Live Table session into the Lab: its AI strategies fill the slots
+ * (first four), and its seed drives both the distribution (as the base seed)
+ * and the single-session trace (the exact dice the table used).
+ */
+export function applyLabHandoff(h: LabHandoff): void {
+  const ids = [...new Set(h.strategyIds)].slice(0, 4);
+  if (!ids.length) ids.push(...HIST_DEFAULTS.slice(0, 1));
+  const padded = [...ids, ...Array(4 - ids.length).fill(NA)];
+  useLab.getState().set({
+    slots: padded,
+    lineSlots: padded,
+    seedInput: String(h.seed),
+    seedUsed: h.seed,
+    lineSeed: h.seed,
+    lineMode: 'single',
+    stopLoss: '',
+    winGoal: '',
+  });
+}

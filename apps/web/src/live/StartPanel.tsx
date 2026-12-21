@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { RulesEditor } from '../components/RulesEditor';
 import { fmt$ } from '../lib/format';
 import { scaledBuyIn, useSettings } from '../state/settings';
+import { strategyRegistry } from '@craps/engine';
+import { AddPlayerSheet } from './AddPlayerSheet';
 import { useLive, type DiceMode } from './liveStore';
 
 /** Choose dice mode, seed and buy-in, then sit down. */
@@ -11,6 +13,8 @@ export function StartPanel({ preset }: { preset?: { seed?: number } }) {
   const wallet = useLive((s) => s.wallet);
   const lineup = useLive((s) => s.aiLineup);
   const start = useLive((s) => s.start);
+  const setLineup = useLive((s) => s.setLineup);
+  const [adding, setAdding] = useState(false);
   const [mode, setMode] = useState<DiceMode>('seeded');
   const [seed, setSeed] = useState(preset?.seed != null ? String(preset.seed) : '');
   const def = Math.min(wallet, scaledBuyIn(rules));
@@ -101,6 +105,46 @@ export function StartPanel({ preset }: { preset?: { seed?: number } }) {
             Sit down{lineup.length ? ` with ${lineup.length} AI` : ''}
           </button>
         </div>
+        <div style={{ marginTop: 14 }}>
+          <div className="eyebrow label">AI players ({lineup.length}/7)</div>
+          <div className="lineup" data-testid="lineup">
+            {lineup.map((a, i) => (
+              <span key={i} className="lineup-chip">
+                <span className="seat-dot" style={{ background: a.color }} aria-hidden />
+                {a.name}
+                <span className="faint" style={{ fontSize: 11 }}>
+                  {strategyRegistry.get(a.strategyId)?.name} · {fmt$(a.buyIn)}
+                </span>
+                <button
+                  className="btn btn-ghost btn-xs"
+                  aria-label={`Remove ${a.name}`}
+                  onClick={() => setLineup(lineup.filter((_, j) => j !== i))}
+                >
+                  ✕
+                </button>
+              </span>
+            ))}
+            <button
+              className="btn btn-sm"
+              disabled={lineup.length >= 7}
+              onClick={() => setAdding(true)}
+              data-testid="lineup-add"
+            >
+              + Add AI player
+            </button>
+          </div>
+        </div>
+        {adding && (
+          <AddPlayerSheet
+            rules={rules}
+            taken={{ colors: lineup.map((a) => a.color), names: ['You', ...lineup.map((a) => a.name)] }}
+            onClose={() => setAdding(false)}
+            onAdd={(cfg) => {
+              setLineup([...lineup, cfg]);
+              setAdding(false);
+            }}
+          />
+        )}
         {!canStart && (
           <div className="note-gold">
             You need at least {fmt$(rules.tableMin)} in your wallet. Refill it from Settings.

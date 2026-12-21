@@ -54,7 +54,13 @@ pnpm --filter @craps/web dev       # web app at http://localhost:5173
 pnpm --filter @craps/web build     # static site in apps/web/dist
 ```
 
-CI (`.github/workflows/ci.yml`) runs lint, type-check and tests on every pull request.
+```bash
+pnpm --filter @craps/web e2e       # Playwright: builds, serves on :4174, runs desktop + iPhone-landscape
+```
+
+The e2e tests need Chromium for Playwright (`pnpm --filter @craps/web exec playwright install chromium` once on a new machine).
+
+CI (`.github/workflows/ci.yml`) runs lint, type-check, unit tests and the Playwright suite on every pull request.
 
 ### Golden tests
 
@@ -105,3 +111,14 @@ CI (`.github/workflows/ci.yml`) runs lint, type-check and tests on every pull re
 - **The bet menu stays open** after press/remove so you can repeat; "Max odds" closes it.
 - **Auto-roll pauses** when you have no bets down, so it never rolls past a decision you need to make.
 - **Keyboard:** R rolls, U undoes; every spot is a focusable button (Enter bets, Shift+Enter opens the menu).
+
+### Milestone 5 (AI players, leaderboard, summary)
+
+- **Line-up before or during play.** AI players can be added on the start panel (remembered for the next session) or mid-session from the Players panel. A player added mid-session starts at P/L $0 from the roll it joins; its chart line starts there.
+- **Default name is the strategy's name** (numbered if repeated); colour defaults to the first unused seat colour.
+- **Rebuy** for a busted AI player adds the scaled default buy-in (or its scaled minimum, if larger); the player rejoins at the next shooter. AI chips are not drawn from your wallet. Players that hit their stop-loss / win goal stay out for the session.
+- **Leaderboard "Stack"** is chips in the rack plus chips on the felt, so it doesn't dip when bets go down. Session P/L is realized P/L, as in the Lab.
+- **House edge in the summary** is −P/L ÷ handle on these dice (negative means the player won).
+- **"Best on these dice"** lists every seat tied for the top P/L.
+- **"Run this in the Lab"** copies the session's rules, its AI strategies (first four) and its seed. The seed drives the Lab's single-session trace (the same dice, for 10 shooters at the default buy-in) and is the base seed for the distribution. It is disabled for manual-dice sessions, which have no seed.
+- **Playwright** runs on desktop Chrome and an emulated iPhone 15 Pro in landscape (Chromium engine; WebKit is not installed in this environment).

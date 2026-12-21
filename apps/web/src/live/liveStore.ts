@@ -90,6 +90,7 @@ interface LiveState {
   rebuy(id: string, amount: number): void;
   addChips(amount: number): void;
   setWallet(n: number): void;
+  setLineup(l: AiConfig[]): void;
   bump(): void;
 }
 
@@ -411,4 +412,5 @@ export const useLive = create<LiveState>((set, get) => ({
   },
 
   setWallet: (n) => set({ wallet: n }),
+  setLineup: (aiLineup) => set({ aiLineup: aiLineup.slice(0, Table.MAX_AI_SEATS) }),
 }));
