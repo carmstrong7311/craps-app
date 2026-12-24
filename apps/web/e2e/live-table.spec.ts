@@ -91,6 +91,11 @@ test('table buttons: across, press, buy, down and odds', async ({ page }) => {
   for (const n of [5, 9, 10])
     await expect(page.locator(`[data-spot=place-${n}]`)).toHaveAttribute('aria-label', /your place \$25/);
 
+  // A $30 bet is a green and a red chip, with the total on top.
+  const six = page.locator('[data-spot=place-6] [data-chips]');
+  await expect(six).toHaveAttribute('data-chips', '25 5');
+  await expect(six).toHaveText('30');
+
   await page.getByTestId('mode-press').click();
   await spot(page, 'place-5').click();
   await expect(page.locator('[data-spot=place-5]')).toHaveAttribute('aria-label', /your place \$50/);

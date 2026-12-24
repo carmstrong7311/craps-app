@@ -125,7 +125,7 @@ function build(): SpotDef[] {
   s.push({
     id: 'dontcome',
     rect: DC_RECT,
-    chip: { x: X_DC + 49, y: 152 },
+    chip: { x: X_DC + 42, y: 152 },
     label: "Don't Come Bar",
     dice: [6, 6],
     pays: BET_INFO.dontcome.pays,
@@ -145,7 +145,7 @@ function build(): SpotDef[] {
     id: 'field',
     rect: { x: X0, y: Y_FIELD, w: 548, h: Y_DP - Y_FIELD },
     path: `M${X0},${Y_FIELD} H911 A49,49 0 0 1 911,${Y_DP} H${X0} Z`,
-    chip: { x: X0 + 274, y: Y_FIELD + 50 },
+    chip: { x: X0 + 160, y: Y_FIELD + 50 },
     label: 'FIELD',
     pays: '',
     kind: 'field',

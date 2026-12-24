@@ -2,7 +2,7 @@ import { BONUS_NUMBERS, BOX, type Bet, type Seat, type Table } from '@craps/engi
 import { useRef, type ReactNode } from 'react';
 import { fmtMoney } from '../lib/format';
 import { useSettings } from '../state/settings';
-import { ChipFace } from './ChipFace';
+import { ChipFace, chipStack } from './ChipFace';
 import { PIPS } from './Dice';
 import {
   betTag,
@@ -18,12 +18,8 @@ import {
   type SpotId,
 } from './spots';
 
-export const shortAmt = (a: number) =>
-  a >= 10_000
-    ? Math.round(a / 1000) + 'k'
-    : a >= 1000
-      ? (a / 1000).toFixed(a % 1000 ? 1 : 0) + 'k'
-      : fmtMoney(a).slice(1);
+/** How far each chip sits above the one below: short stacks spread out, tall ones stay compact. */
+const layerOf = (chips: number) => (chips > 1 ? Math.min(8, 19 / (chips - 1)) : 0);
 
 interface Props {
   table: Table;
@@ -229,13 +225,30 @@ function Spot(props: {
               ? ' ON'
               : '') +
           (b.type === 'hop' ? ` ${b.hop![0]}·${b.hop![1]}` : '');
+        const stack = chipStack(b.amount);
+        const layer = layerOf(stack.length);
+        const lift = (stack.length - 1) * layer;
         return (
-          <g key={i} transform={`translate(${cx} ${at.y})`} aria-hidden pointerEvents="none">
+          <g
+            key={i}
+            transform={`translate(${cx} ${at.y + Math.min(6, lift / 2)})`}
+            data-chips={stack.join(' ')}
+            aria-hidden
+            pointerEvents="none"
+          >
             <g className="chip">
               <circle cy={4} r={20} fill="rgba(0,0,0,0.4)" />
-              <ChipFace amount={b.amount} label={shortAmt(b.amount)} />
+              {stack.map((value, k) => (
+                <g key={k} transform={`translate(0 ${-k * layer})`}>
+                  {/* The top chip carries the bet's total. */}
+                  <ChipFace
+                    amount={value}
+                    label={k === stack.length - 1 ? fmtMoney(b.amount).slice(1) : ''}
+                  />
+                </g>
+              ))}
               {tag && (
-                <g transform="translate(0 -21)">
+                <g transform={`translate(0 ${-21 - lift})`}>
                   <rect x={-tag.length * 3.8 - 4} y={-8} width={tag.length * 7.6 + 8} height={14} rx={7} />
                   <text y={3.5} textAnchor="middle" className="chip-tag">
                     {tag.trim()}
@@ -314,7 +327,7 @@ function Lettering({
       return (
         <T
           x={cx}
-          y={y + 47}
+          y={y + 41}
           size={def.label.length > 3 ? 32 : def.label.length > 2 ? 38 : 50}
           cls={'spot-label' + (isPoint ? ' gold' : '')}
         >
@@ -489,7 +502,9 @@ function Message({ table, children }: { table: Table; children: ReactNode }) {
 function Puck({ point }: { point: number | null }) {
   const on = point != null && (BOX as readonly number[]).includes(point);
   // ON sits at the top of the point's box; OFF waits in the Don't Come corner.
-  const [cx, cy] = on ? [BOX_CENTER(point) + 30, 31] : [DC_RECT.x + DC_RECT.w - 18, DC_RECT.y + 17];
+  const [cx, cy] = on
+    ? [BOX_CENTER(point) + 30, 31]
+    : [DC_RECT.x + DC_RECT.w - 17, DC_RECT.y + DC_RECT.h - 18];
   return (
     <g
       aria-label={on ? `Puck ON, point is ${point}` : 'Puck OFF, come-out roll'}
