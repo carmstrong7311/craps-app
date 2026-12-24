@@ -1,6 +1,7 @@
+import { BONUS_PAY } from './tables';
 import type { BetType } from './types';
 
-export type BetFamily = 'line' | 'come' | 'odds' | 'box' | 'hard' | 'field' | 'prop';
+export type BetFamily = 'line' | 'come' | 'odds' | 'box' | 'hard' | 'field' | 'prop' | 'bonus';
 
 export interface BetInfo {
   type: BetType;
@@ -119,6 +120,27 @@ export const BET_INFO: Readonly<Record<BetType, BetInfo>> = {
     oneRoll: true,
     pays: `Easy hop ${toAndFor(PROP_PAY.hopEasy)}; hard hop ${toAndFor(PROP_PAY.hopHard)}`,
   },
+  small: {
+    type: 'small',
+    label: 'All Small',
+    family: 'bonus',
+    oneRoll: false,
+    pays: `2, 3, 4, 5 and 6 all roll before a 7: ${toAndFor(BONUS_PAY.small)}`,
+  },
+  tall: {
+    type: 'tall',
+    label: 'All Tall',
+    family: 'bonus',
+    oneRoll: false,
+    pays: `8, 9, 10, 11 and 12 all roll before a 7: ${toAndFor(BONUS_PAY.tall)}`,
+  },
+  all: {
+    type: 'all',
+    label: 'Make Them All',
+    family: 'bonus',
+    oneRoll: false,
+    pays: `Every number except 7 rolls before a 7: ${toAndFor(BONUS_PAY.all)}`,
+  },
 };
 
 export const ONE_ROLL_TYPES: readonly BetType[] = (Object.keys(BET_INFO) as BetType[]).filter(
@@ -137,6 +159,9 @@ export const PROP_MIN_TYPES: readonly BetType[] = [
   'horn',
   'ce',
   'hop',
+  'small',
+  'tall',
+  'all',
 ];
 
 /** Types limited by `tableMin`. Odds have no minimum. */

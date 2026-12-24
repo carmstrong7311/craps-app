@@ -1,5 +1,7 @@
 import {
+  BOX,
   betUnit,
+  isBonus,
   r2,
   scaleUnit,
   type Bet,
@@ -19,6 +21,8 @@ export interface Outcome {
   /** Informational note (e.g. auto-rounded). */
   note?: string;
   undo?: UndoEntry;
+  /** Several chip moves made by one button. */
+  undos?: UndoEntry[];
 }
 
 const money = (n: number) => '$' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toFixed(2));
@@ -201,7 +205,23 @@ export function pressUnit(hand: Hand, b: Bet): number {
     )[0];
     return flat ? flat.amount : hand.rules.tableMin;
   }
-  if (['hard', 'yo', 'boxcars', 'any7', 'anycraps', 'three', 'aces', 'horn', 'ce', 'hop'].includes(b.type))
+  if (
+    [
+      'hard',
+      'yo',
+      'boxcars',
+      'any7',
+      'anycraps',
+      'three',
+      'aces',
+      'horn',
+      'ce',
+      'hop',
+      'small',
+      'tall',
+      'all',
+    ].includes(b.type)
+  )
     return Math.max(u, Math.ceil(hand.rules.propMin / u) * u);
   return Math.ceil(hand.rules.tableMin / u) * u;
 }
@@ -226,6 +246,110 @@ export function maxOdds(hand: Hand, spot: 'passodds' | 'dpodds' | `odds-${number
   if (t.existing) return addTo(hand, t.existing, amt, false);
   const a = hand.placeBet(t.type, amt, t.opts);
   return a.ok ? { ok: true, undo: { kind: 'new', bet: a.bet } } : fail(a.error.message);
+}
+
+// ---- Table buttons -------------------------------------------------------------
+
+/** What a tap on the layout does. */
+export type TapMode = 'bet' | 'buy' | 'press' | 'down';
+
+/** Buy a number, or switch an existing place bet on it to a buy bet. */
+export function buyNumber(hand: Hand, num: number, chip: number, autoRound: boolean): Outcome {
+  const b = hand.live((x) => (x.type === 'place' || x.type === 'buy') && x.num === num)[0];
+  if (b?.type === 'buy') return addTo(hand, b, chip, autoRound);
+  if (b) {
+    const r = hand.convert(b, 'buy');
+    return r.ok ? { ok: true, note: `Your ${num} is now a buy bet.` } : fail(r.error.message);
+  }
+  let a = hand.placeBet('buy', chip, { num });
+  let note: string | undefined;
+  if (!a.ok && a.error.code === 'below-min' && autoRound) {
+    note = `Rounded to ${money(hand.rules.tableMin)}: ${a.error.message}`;
+    a = hand.placeBet('buy', hand.rules.tableMin, { num });
+  }
+  return a.ok ? { ok: true, note, undo: { kind: 'new', bet: a.bet } } : fail(a.error.message);
+}
+
+/** Double every bet on a spot. */
+export function pressSpot(hand: Hand, spot: SpotId, autoRound: boolean): Outcome {
+  const bets = hand.live((b) => spotOfBet(b) === spot);
+  if (!bets.length) return fail('Press: tap one of your bets to double it.');
+  const undos: UndoEntry[] = [];
+  let error: string | undefined, note: string | undefined;
+  for (const b of bets) {
+    if ((b.type === 'pass' || b.type === 'dontpass') && b.point != null)
+      error ??= "Line bets can't be increased once the point is set.";
+    else if ((b.type === 'come' || b.type === 'dontcome') && b.num != null)
+      error ??= "Come bets can't be increased once they have moved to a number.";
+    else {
+      const r = fullPress(hand, b, autoRound);
+      if (r.undo) undos.push(r.undo);
+      note ??= r.note;
+      error ??= r.error;
+    }
+  }
+  return undos.length ? { ok: true, note, undos } : fail(error!);
+}
+
+/** Take down every removable bet on a spot. */
+export function takeDownSpot(hand: Hand, spot: SpotId): Outcome {
+  const bets = hand.live((b) => spotOfBet(b) === spot);
+  if (!bets.length) return fail('Take down: tap one of your bets to pick it up.');
+  const results = bets.map((b) => hand.remove(b));
+  const bad = results.find((r) => !r.ok);
+  return results.some((r) => r.ok) ? { ok: true } : fail(bad && !bad.ok ? bad.error.message : '');
+}
+
+/** Take (or lay) maximum odds behind every line and come bet that can have them. */
+export function oddsOnEverything(hand: Hand): Outcome {
+  const has = (type: BetType, key: 'num' | 'point') => (n: number) =>
+    hand.live((b) => b.type === type && b[key] === n).length > 0;
+  const spots: ('passodds' | 'dpodds' | `odds-${number}`)[] = [];
+  for (const n of BOX) {
+    if (has('pass', 'point')(n)) spots.push('passodds');
+    if (has('dontpass', 'point')(n)) spots.push('dpodds');
+    if (has('come', 'num')(n) || has('dontcome', 'num')(n)) spots.push(`odds-${n}`);
+  }
+  if (!spots.length) return fail("Odds need a line bet with a point on, or a Come bet that's on a number.");
+  const undos: UndoEntry[] = [];
+  let error: string | undefined;
+  for (const spot of spots) {
+    const r = maxOdds(hand, spot);
+    if (r.undo) undos.push(r.undo);
+    error ??= r.error;
+  }
+  return undos.length ? { ok: true, undos } : fail(error!);
+}
+
+/** Place the chip on every number that isn't covered yet (the point is skipped if you're on the line). */
+export function placeAcross(hand: Hand, chip: number): Outcome {
+  const covered = (n: number) =>
+    hand.live((b) => (b.type === 'place' || b.type === 'buy') && b.num === n).length > 0 ||
+    (n === hand.point && hand.live((b) => b.type === 'pass').length > 0);
+  const open = BOX.filter((n) => !covered(n));
+  if (!open.length) return fail('Every number is already covered.');
+  const undos: UndoEntry[] = [];
+  let error: string | undefined;
+  for (const n of open) {
+    const r = tapSpot(hand, `place-${n}`, chip, true);
+    if (r.undo) undos.push(r.undo);
+    else error ??= r.error;
+  }
+  if (!undos.length) return fail(error!);
+  const total = r2(undos.reduce((a, u) => a + u.bet.amount, 0));
+  const partial = undos.length < open.length ? ` (${undos.length} of ${open.length} numbers: ${error})` : '';
+  return { ok: true, note: `${money(total)} across${partial}`, undos };
+}
+
+/** Turn place, buy, hardway and come-odds bets on or off for the come-out, together. */
+export function toggleWorking(hand: Hand): Outcome {
+  const bets = hand.live((b) => ['place', 'buy', 'hard', 'comeodds'].includes(b.type));
+  if (!bets.length) return fail('On/Off is for place, buy, hardway and come-odds bets.');
+  const isOn = (b: Bet) =>
+    b.type === 'hard' ? (b.working ?? hand.rules.hardwayWorkingOnComeout) : !!b.working;
+  const on = !bets.some(isOn);
+  for (const b of bets) hand.setWorking(b, on);
+  return { ok: true, note: `Your number bets are ${on ? 'ON' : 'OFF'} for come-out rolls.` };
 }
 
 /** Bets grouped by the spot they sit on. */
@@ -267,6 +391,9 @@ const REBET_TYPES: BetType[] = [
   'horn',
   'ce',
   'hop',
+  'small',
+  'tall',
+  'all',
 ];
 
 /** The bets a player had down for a come-out roll (repeatable ones only). */
@@ -296,6 +423,7 @@ export function applyRebet(
         (it.type !== 'hop' || (b.hop![0] === it.hop![0] && b.hop![1] === it.hop![1])),
     ).length;
     if (exists) continue;
+    if (isBonus(it.type) && hand.hits.size) continue; // waits for the next 7
     const opts: BetOpts = {};
     if (it.num != null) opts.num = it.num;
     if (it.hop) opts.hop = it.hop;

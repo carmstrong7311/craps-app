@@ -106,6 +106,7 @@ pnpm --filter @craps/web icons
 - **Table max.** The brief says "1000x min / $5,000 per bet"; read as `tableMax = 1000 × tableMin` (that is $5,000 at a $5 table, $25,000 at $25). `TableRules.tableMax` can override it (`null` = 1000× min). The prototype had **no** table max (one `happy_days` session presses the 8 to $27,738), so the golden tests run under `PROTOTYPE_RULES` (defaults with `tableMax: Infinity`). Under default rules a strategy press past the max is refused, just like a press it can't afford.
 - **Lay-odds limit.** Lay odds may _win_ up to what the maximum take-odds bet would _pay_ on that number (6× the flat at 3-4-5x). This is more generous than many casinos (which cap the lay at 6× the flat), but it is what the built-in `dp_max` strategy assumes ("lay to win $150"), so it keeps that strategy legal at default rules.
 - **Units.** Human seats validate legal units strictly (place 6/8 in $6, 4/5/9/10 in $5, whole dollars elsewhere, horn in $4, C&E in $2). Simulator and AI seats skip the unit check (`strictUnits: false`) because the built-in `lay_to_pay` presses the 5/9 to $108, as the prototype did. All other validation (phase, flat-before-odds, table min/max, odds limits, funds) applies to everyone.
+- **Bonus bets (Small, Tall, All).** Small wins when 2–6 all roll before a 7, Tall when 8–12 do, All when both do. They pay 34, 34 and 175 to 1 (house edge 7.76%, 7.76% and 7.46%). They can be made, pressed or taken down only before the first roll after a 7; after that they are contract bets, and any 7 loses them, a come-out 7 included. Totals rolled since the last 7 live on `Table.hits`.
 - **Bet minimums.** Line, come, field, place, buy and lay bets need the table minimum; hardways and one-roll propositions need `propMin` ($1); odds have no minimum.
 - **Pass/Don't Pass only on the come-out; Come/Don't Come only with a point on.** No put bets in v1.
 - **Contract bets.** Pass flats with a point and traveled come flats cannot be taken down. Don't bets, odds, place/buy/lay/hard and one-roll bets can.
@@ -127,12 +128,15 @@ pnpm --filter @craps/web icons
 
 ### Milestone 4 (Live Table)
 
-- **Play-money wallet.** You start with a $10,000 play-money wallet (stored on device from milestone 6). Each session buys in from it (default $3,000 × table min / $25) and returns your chips at the end. "+ Chips" moves more from the wallet mid-session. Nothing in the wallet has cash value.
-- **Dice mode is fixed per session.** Pick seeded or manual dice on the start panel; the seed is shown in the status bar so the session can be rerun.
+- **Play-money wallet.** You start with a $10,000 play-money wallet (stored on device from milestone 6). Each session buys in from it (default $3,000 × table min / $25) and returns your chips at the end. "Add chips" in the table menu moves more from the wallet mid-session. Nothing in the wallet has cash value.
+- **Dice mode is fixed per session.** Pick seeded or manual dice on the start panel; the seed is shown in the table menu so the session can be rerun.
 - **Spots on the layout.** The strip above each box number holds your lay bets and don't-come bets that moved there; the strip below holds come/don't-come odds. Place and buy bets share the box (the chip tag says which).
 - **Press.** "Press 1 unit" adds the smallest legal bet of that kind at this table (for odds: one flat bet's worth). "Full press" doubles the bet. With auto-round on, both round to a legal amount.
 - **Rebet** repeats the bets you had down on the last come-out roll that aren't down now. It skips come/don't-come bets and odds, which depend on where earlier bets travelled.
 - **Undo** works only for chips placed since the last roll.
+- **Full-screen table.** While a session is running, the tab bar gives way to the table; the table menu links to the other screens. The felt is an original drawing in the style of a teal Las Vegas layout (`spots.ts` holds the geometry). Tap the dice to roll.
+- **Table buttons.** Buy, Press (doubles a bet) and Down stay on until tapped again and change what a tap on the felt does. Odds, Across and On/Off act at once on all your bets.
+- **Analytics** opens stats for the session in progress: results by bet, leaderboard, P/L chart and rolls. The table is left as it was.
 - **The bet menu stays open** after press/remove so you can repeat; "Max odds" closes it.
 - **Auto-roll pauses** when you have no bets down, so it never rolls past a decision you need to make.
 - **Keyboard:** R rolls, U undoes; every spot is a focusable button (Enter bets, Shift+Enter opens the menu).

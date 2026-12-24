@@ -21,7 +21,11 @@ export type BetType =
   | 'aces'
   | 'horn'
   | 'ce'
-  | 'hop';
+  | 'hop'
+  // bonus bets: every number in the set before a 7
+  | 'small'
+  | 'tall'
+  | 'all';
 
 export interface Bet {
   type: BetType;

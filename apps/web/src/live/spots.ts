@@ -1,4 +1,4 @@
-import { BET_INFO, BOX, type Bet, type BetType } from '@craps/engine';
+import { BET_INFO, BONUS_PAY, BOX, HARD_PAY, type Bet, type BetType } from '@craps/engine';
 
 /** A tappable area on the layout. */
 export type SpotId =
@@ -21,7 +21,10 @@ export type SpotId =
   | 'boxcars'
   | 'horn'
   | 'ce'
-  | 'hop';
+  | 'hop'
+  | 'small'
+  | 'tall'
+  | 'all';
 
 export interface Rect {
   x: number;
@@ -32,7 +35,14 @@ export interface Rect {
 
 export interface SpotDef {
   id: SpotId;
+  /** Main rectangle: holds the lettering and the chips. */
   rect: Rect;
+  /** Full tappable outline, when the area isn't a plain rectangle. */
+  path?: string;
+  /** Where the player's chips sit (default: centre of `rect`). */
+  chip?: { x: number; y: number };
+  /** Dice faces printed on the felt. */
+  dice?: readonly [number, number];
   label: string;
   /** Secondary text drawn on the felt. */
   sub?: string;
@@ -41,26 +51,52 @@ export interface SpotDef {
   /** Box number, hardway number, etc. */
   num?: number;
   /** Rendering style. */
-  kind: 'line' | 'box' | 'strip' | 'field' | 'prop' | 'odds';
+  kind: 'line' | 'box' | 'strip' | 'field' | 'prop' | 'odds' | 'bonus';
 }
 
-/** Layout viewBox (landscape-first). */
-export const VIEW = { w: 1000, h: 500 } as const;
+/**
+ * Layout viewBox (landscape). The felt is the right-hand end of a full-size
+ * Las Vegas layout: propositions by the stickman on the left, the numbers
+ * running out to Don't Come, and the line bets wrapping the corner.
+ */
+export const VIEW = { w: 1200, h: 520 } as const;
 
-const BOX_X0 = 110,
-  BOX_W = 98;
-const PROP_X = 712,
-  PROP_W = 278;
+const X0 = 412,
+  BOX_W = 96,
+  X_DC = X0 + BOX_W * 6, // Don't Come
+  X_DP = X_DC + 98, // Don't Pass, vertical run
+  X_PASS = X_DP + 50, // Pass Line, vertical run
+  X_END = X_PASS + 50,
+  TOP = 14,
+  Y_COME = 176,
+  Y_FIELD = 276,
+  Y_DP = 374,
+  Y_PASS = 424,
+  Y_END = 474,
+  /** Centre of the corner the line bets wrap around. */
+  CX = X_DP - 50;
+const PROP_X = 14,
+  PROP_W = 380;
+
+export const BOX_CENTER = (n: number) => X0 + (BOX as readonly number[]).indexOf(n) * BOX_W + BOX_W / 2;
+export const DC_RECT: Rect = { x: X_DC, y: TOP, w: 98, h: Y_COME - TOP };
+/** Bonus tracker circles: total → centre x. */
+export const BONUS_ROW = {
+  y: 304,
+  x: (n: number) => PROP_X + 22 + (n < 7 ? n - 2 : n - 3) * 37.3,
+} as const;
+/** Bare felt under the propositions, used for the roll result and history. */
+export const MESSAGE: Rect = { x: PROP_X, y: 384, w: PROP_W, h: 122 };
 
 const numberWord: Record<number, string> = { 4: '4', 5: '5', 6: 'SIX', 8: '8', 9: 'NINE', 10: '10' };
 
 function build(): SpotDef[] {
   const s: SpotDef[] = [];
   BOX.forEach((n, i) => {
-    const x = BOX_X0 + i * BOX_W;
+    const x = X0 + i * BOX_W;
     s.push({
       id: `lay-${n}`,
-      rect: { x, y: 14, w: BOX_W, h: 28 },
+      rect: { x, y: TOP, w: BOX_W, h: 34 },
       label: `Lay ${n}`,
       sub: 'LAY',
       pays: BET_INFO.lay.pays,
@@ -69,7 +105,8 @@ function build(): SpotDef[] {
     });
     s.push({
       id: `place-${n}`,
-      rect: { x, y: 42, w: BOX_W, h: 96 },
+      rect: { x, y: 48, w: BOX_W, h: 92 },
+      chip: { x: x + BOX_W / 2, y: 120 },
       label: numberWord[n],
       pays: `Place ${n} pays ${n === 4 || n === 10 ? '9 to 5' : n === 5 || n === 9 ? '7 to 5' : '7 to 6'}; buy pays true odds less 5% commission`,
       num: n,
@@ -77,7 +114,7 @@ function build(): SpotDef[] {
     });
     s.push({
       id: `odds-${n}`,
-      rect: { x, y: 138, w: BOX_W, h: 28 },
+      rect: { x, y: 140, w: BOX_W, h: 36 },
       label: `Come odds ${n}`,
       sub: 'ODDS',
       pays: 'Odds on your Come or Don’t Come bet on this number, at true odds',
@@ -87,136 +124,112 @@ function build(): SpotDef[] {
   });
   s.push({
     id: 'dontcome',
-    rect: { x: 14, y: 14, w: 92, h: 152 },
-    label: "DON'T COME",
-    sub: 'BAR 12',
+    rect: DC_RECT,
+    chip: { x: X_DC + 49, y: 152 },
+    label: "Don't Come Bar",
+    dice: [6, 6],
     pays: BET_INFO.dontcome.pays,
     kind: 'line',
   });
   s.push({
     id: 'come',
-    rect: { x: BOX_X0, y: 174, w: BOX_W * 6, h: 80 },
+    rect: { x: X0, y: Y_COME, w: X_DP - X0, h: Y_FIELD - Y_COME },
+    // Come wraps round the rounded end of the field, down to the Don't Pass bar.
+    path: `M${X0},${Y_COME} H${X_DP} V${Y_DP - 50} A50,50 0 0 1 ${CX},${Y_DP} H911 A49,49 0 0 0 911,${Y_FIELD} H${X0} Z`,
+    chip: { x: 960, y: Y_COME + 50 },
     label: 'COME',
     pays: BET_INFO.come.pays,
     kind: 'line',
   });
   s.push({
     id: 'field',
-    rect: { x: BOX_X0, y: 260, w: BOX_W * 6, h: 74 },
+    rect: { x: X0, y: Y_FIELD, w: 548, h: Y_DP - Y_FIELD },
+    path: `M${X0},${Y_FIELD} H911 A49,49 0 0 1 911,${Y_DP} H${X0} Z`,
+    chip: { x: X0 + 274, y: Y_FIELD + 50 },
     label: 'FIELD',
-    sub: '2 · 3 · 4 · 9 · 10 · 11 · 12',
     pays: '',
     kind: 'field',
   });
   s.push({
-    id: 'dontpass',
-    rect: { x: BOX_X0, y: 340, w: 440, h: 40 },
-    label: "DON'T PASS BAR",
-    sub: 'BAR 12',
-    pays: BET_INFO.dontpass.pays,
-    kind: 'line',
-  });
-  s.push({
     id: 'dpodds',
-    rect: { x: BOX_X0 + 440, y: 340, w: BOX_W * 6 - 440, h: 40 },
-    label: "DON'T ODDS",
+    rect: { x: X0, y: Y_DP, w: 104, h: 50 },
+    label: "Don't Pass odds",
+    sub: 'LAY ODDS',
     pays: BET_INFO.dpodds.pays,
     kind: 'odds',
   });
   s.push({
+    id: 'dontpass',
+    rect: { x: X0 + 104, y: Y_DP, w: CX - X0 - 104, h: 50 },
+    path: `M${X0 + 104},${Y_DP} H${CX} A50,50 0 0 0 ${X_DP},${Y_DP - 50} V${TOP} H${X_PASS} V${Y_DP - 50} A100,100 0 0 1 ${CX},${Y_PASS} H${X0 + 104} Z`,
+    chip: { x: 960, y: Y_DP + 25 },
+    label: "Don't Pass Bar",
+    dice: [6, 6],
+    pays: BET_INFO.dontpass.pays,
+    kind: 'line',
+  });
+  s.push({
     id: 'pass',
-    rect: { x: 14, y: 386, w: BOX_W * 6 + 96, h: 54 },
+    rect: { x: X0, y: Y_PASS, w: CX - X0, h: 50 },
+    path: `M${X0},${Y_PASS} H${CX} A100,100 0 0 0 ${X_PASS},${Y_DP - 50} V${TOP} H${X_END} V${Y_DP - 50} A150,150 0 0 1 ${CX},${Y_END} H${X0} Z`,
+    chip: { x: 960, y: Y_PASS + 25 },
     label: 'PASS LINE',
     pays: BET_INFO.pass.pays,
     kind: 'line',
   });
   s.push({
     id: 'passodds',
-    rect: { x: BOX_X0, y: 444, w: BOX_W * 6, h: 42 },
-    label: 'PASS ODDS',
-    sub: 'behind the line',
+    rect: { x: X0, y: Y_END, w: CX - X0, h: 38 },
+    chip: { x: 960, y: Y_END + 21 },
+    label: 'Pass Line odds',
+    sub: 'ODDS BEHIND THE LINE',
     pays: BET_INFO.passodds.pays,
     kind: 'odds',
   });
 
-  // Proposition panel
-  const hw = PROP_W / 2;
-  (
-    [
-      [4, 0, 0, '2·2', '7 to 1'],
-      [10, 1, 0, '5·5', '7 to 1'],
-      [6, 0, 1, '3·3', '9 to 1'],
-      [8, 1, 1, '4·4', '9 to 1'],
-    ] as const
-  ).forEach(([n, cx, cy, faces, pays]) =>
-    s.push({
-      id: `hard-${n}`,
-      rect: { x: PROP_X + cx * hw, y: 14 + cy * 50, w: hw, h: 50 },
-      label: `HARD ${n}`,
-      sub: `${faces} · ${pays}`,
-      pays: `Hard ${n} pays ${pays}`,
-      num: n,
-      kind: 'prop',
-    }),
-  );
-  s.push({
-    id: 'any7',
-    rect: { x: PROP_X, y: 120, w: PROP_W, h: 40 },
-    label: 'ANY SEVEN',
-    sub: '4 to 1',
-    pays: BET_INFO.any7.pays,
-    kind: 'prop',
-  });
-  const q = PROP_W / 4;
-  (
-    [
-      ['aces', 'ACES', '1·1 · 30:1'],
-      ['three', 'ACE-DEUCE', '1·2 · 15:1'],
-      ['yo', 'YO 11', '5·6 · 15:1'],
-      ['boxcars', 'TWELVE', '6·6 · 30:1'],
-    ] as const
-  ).forEach(([id, label, sub], i) =>
+  // Propositions
+  const prop = (
+    id: SpotId,
+    label: string,
+    sub: string,
+    [x, y, w, h]: readonly [number, number, number, number],
+    more: Partial<SpotDef> = {},
+  ) => {
+    const type = id.split('-')[0] as BetType;
     s.push({
       id,
-      rect: { x: PROP_X + i * q, y: 166, w: q, h: 60 },
       label,
       sub,
-      pays: BET_INFO[id].pays,
+      rect: { x: PROP_X + x, y, w, h },
+      // Off to the side, so the odds stay readable under a bet.
+      chip: { x: PROP_X + x + (w > 200 ? w - 110 : w - 21), y: y + h / 2 },
+      pays: BET_INFO[type].pays,
       kind: 'prop',
+      ...more,
+    });
+  };
+  const q = PROP_W / 4,
+    t = PROP_W / 3;
+  prop('any7', 'Any Seven', '4 to 1', [0, TOP, PROP_W, 40]);
+  ([4, 6, 8, 10] as const).forEach((n, i) =>
+    prop(`hard-${n}`, `Hard ${n}`, `${HARD_PAY[n]} to 1`, [i * q, 54, q, 66], {
+      num: n,
+      dice: [n / 2, n / 2],
+      pays: `Hard ${n} pays ${HARD_PAY[n]} to 1`,
     }),
   );
-  s.push({
-    id: 'anycraps',
-    rect: { x: PROP_X, y: 232, w: PROP_W, h: 40 },
-    label: 'ANY CRAPS',
-    sub: '7 to 1',
-    pays: BET_INFO.anycraps.pays,
-    kind: 'prop',
-  });
-  s.push({
-    id: 'horn',
-    rect: { x: PROP_X, y: 278, w: hw, h: 50 },
-    label: 'HORN',
-    sub: '2·3·11·12',
-    pays: BET_INFO.horn.pays,
-    kind: 'prop',
-  });
-  s.push({
-    id: 'ce',
-    rect: { x: PROP_X + hw, y: 278, w: hw, h: 50 },
-    label: 'C & E',
-    sub: '3:1 · 7:1',
-    pays: BET_INFO.ce.pays,
-    kind: 'prop',
-  });
-  s.push({
-    id: 'hop',
-    rect: { x: PROP_X, y: 334, w: PROP_W, h: 46 },
-    label: 'HOP BETS',
-    sub: 'easy 15:1 · hard 30:1',
-    pays: BET_INFO.hop.pays,
-    kind: 'prop',
-  });
+  prop('aces', 'Aces', '30 to 1', [0, 120, q, 66], { dice: [1, 1] });
+  prop('three', 'Ace-Deuce', '15 to 1', [q, 120, q, 66], { dice: [1, 2] });
+  prop('yo', 'Yo 11', '15 to 1', [q * 2, 120, q, 66], { dice: [5, 6] });
+  prop('boxcars', 'Twelve', '30 to 1', [q * 3, 120, q, 66], { dice: [6, 6] });
+  prop('anycraps', 'Any Craps', '7 to 1', [0, 186, PROP_W, 40]);
+  prop('horn', 'Horn', '2 · 3 · 11 · 12', [0, 226, t, 52]);
+  prop('ce', 'C & E', '3:1 · 7:1', [t, 226, t, 52]);
+  prop('hop', 'Hop', '15:1 · 30:1', [t * 2, 226, t, 52]);
+  const bonus = { kind: 'bonus' } as const;
+  prop('small', 'Small', `${BONUS_PAY.small} to 1`, [0, 324, t, 50], bonus);
+  prop('all', 'All', `${BONUS_PAY.all} to 1`, [t, 324, t, 50], bonus);
+  prop('tall', 'Tall', `${BONUS_PAY.tall} to 1`, [t * 2, 324, t, 50], bonus);
   return s;
 }
 
@@ -246,6 +259,9 @@ export function spotOfBet(b: Bet): SpotId {
     case 'horn':
     case 'ce':
     case 'hop':
+    case 'small':
+    case 'tall':
+    case 'all':
       return b.type;
     case 'come':
       return b.num == null ? 'come' : `place-${b.num!}`;

@@ -1,4 +1,4 @@
-const PIPS: Record<number, [number, number][]> = {
+export const PIPS: Record<number, [number, number][]> = {
   1: [[50, 50]],
   2: [
     [28, 28],

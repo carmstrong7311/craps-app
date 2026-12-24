@@ -4,7 +4,7 @@ import { withDefaults, type TableRules } from './rules';
 import { scaledMinStart, strategyView } from './scaling';
 import { initSession, initShooter, type Strategy } from './strategy';
 import { BOX, r2 } from './tables';
-import type { BetEvent, HandView, Phase } from './types';
+import type { BetEvent, BetType, HandView, Phase } from './types';
 
 export type SeatKind = 'human' | 'ai';
 /** `busted`: can't fund the strategy's opening bets. `exited`: hit its stop-loss / win goal. */
@@ -23,6 +23,15 @@ export interface AiSeatInit extends SeatInit {
   stopLoss?: number;
   /** Leave when realized P/L ≥ winGoal (0/undefined = off). */
   winGoal?: number;
+}
+
+/** Running results for one kind of bet. */
+export interface BetTally {
+  wins: number;
+  losses: number;
+  /** Total wagered on resolved bets. */
+  wagered: number;
+  net: number;
 }
 
 export interface SeatRollSummary {
@@ -79,6 +88,8 @@ export class Seat {
   readonly joinedAtRoll: number;
   rollPnl = 0;
   lastEvents: BetEvent[] = [];
+  /** Session results by bet type (resolved bets only). */
+  readonly byBet = new Map<BetType, BetTally>();
   peak = 0;
   maxDrawdown = 0;
   rebuys = 0;
@@ -141,6 +152,7 @@ export class Seat {
       strictUnits: this.kind === 'human',
       phase: this.table.phase,
       point: this.table.point,
+      hits: this.table.hits,
     });
   }
 
@@ -172,6 +184,15 @@ export class Seat {
   record(prevPnl: number): void {
     this.rollPnl = r2(this.hand.pnl - prevPnl);
     this.lastEvents = this.hand.events.slice();
+    for (const { bet, result, profit } of this.lastEvents) {
+      if (result !== 'win' && result !== 'lose') continue;
+      const t = this.byBet.get(bet.type) ?? { wins: 0, losses: 0, wagered: 0, net: 0 };
+      if (result === 'win') t.wins++;
+      else t.losses++;
+      t.wagered = r2(t.wagered + bet.amount);
+      t.net = r2(t.net + profit);
+      this.byBet.set(bet.type, t);
+    }
     const p = this.pnl;
     this.series.push(p);
     if (p > this.peak) this.peak = p;
@@ -224,6 +245,8 @@ export class Table {
   /** 1-based number of the current shooter. */
   shooter = 1;
   rolls = 0;
+  /** Distinct totals rolled since the last 7. */
+  readonly hits = new Set<number>();
   readonly seats: Seat[] = [];
   readonly log: RollRecord[] = [];
 
@@ -275,6 +298,8 @@ export class Table {
     for (const s of ai) s.strategy!.afterRoll?.(s.view, s.st, s.ss);
 
     const sum = d1 + d2;
+    if (sum === 7) this.hits.clear();
+    else this.hits.add(sum);
     const phaseBefore = this.phase,
       pointBefore = this.point;
     let established = false,

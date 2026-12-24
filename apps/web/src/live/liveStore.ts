@@ -1,5 +1,7 @@
 import {
+  BET_INFO,
   DiceError,
+  isBonus,
   ManualDice,
   SeededDice,
   strategyRegistry,
@@ -16,12 +18,16 @@ import { feedback } from '../platform/feedback';
 import { scaledBuyIn, useSettings } from '../state/settings';
 import {
   applyRebet,
+  buyNumber,
   clearAll,
+  pressSpot,
   rebetSnapshot,
+  takeDownSpot,
   tapSpot,
   undo as undoEntry,
   type Outcome,
   type RebetItem,
+  type TapMode,
   type UndoEntry,
 } from './actions';
 import { hitSpots, type SpotId } from './spots';
@@ -57,6 +63,8 @@ interface LiveState {
   /** Bumped after every engine mutation so React re-renders. */
   v: number;
   chip: number;
+  /** What a tap on the layout does (bet, buy, press or take down). */
+  mode: TapMode;
   undoStack: UndoEntry[];
   rebet: RebetItem[];
   last: RollRecord | null;
@@ -75,6 +83,7 @@ interface LiveState {
   endSession(): void;
   dismissSummary(): void;
   setChip(c: number): void;
+  setMode(m: TapMode): void;
   tap(spot: SpotId, hop?: readonly [number, number]): Outcome;
   /** Run an engine action on the human hand and refresh. */
   act(fn: (t: Table) => Outcome | boolean | void): void;
@@ -112,6 +121,8 @@ export const onSessionEnd = (fn: (meta: SessionMeta, t: Table) => void) => {
   return () => sessionListeners.delete(fn);
 };
 
+const undosOf = (o: Outcome): UndoEntry[] => o.undos ?? (o.undo ? [o.undo] : []);
+
 function makeDice(mode: DiceMode, seed: number | null): DiceSource {
   return mode === 'manual' ? new ManualDice() : new SeededDice(seed ?? randomSeed());
 }
@@ -129,6 +140,7 @@ export const useLive = create<LiveState>((set, get) => ({
   meta: null,
   v: 0,
   chip: 25,
+  mode: 'bet',
   undoStack: [],
   rebet: [],
   last: null,
@@ -174,6 +186,7 @@ export const useLive = create<LiveState>((set, get) => ({
       last: null,
       highlight: new Set(),
       auto: false,
+      mode: 'bet',
       ended: null,
       chip: Math.min(...CHIPS.filter((c) => c >= rules.tableMin)),
       v: get().v + 1,
@@ -213,15 +226,25 @@ export const useLive = create<LiveState>((set, get) => ({
   dismissSummary: () => set({ ended: null }),
 
   setChip: (c) => set({ chip: c }),
+  setMode: (m) => set((s) => ({ mode: s.mode === m ? 'bet' : m })),
 
   tap(spot, hop) {
-    const { table, chip, rolling } = get();
+    const { table, chip, rolling, mode } = get();
     if (!table?.human || rolling) return { ok: false };
-    const o = tapSpot(table.human.hand, spot, chip, useSettings.getState().autoRound, hop);
+    const hand = table.human.hand;
+    const { autoRound } = useSettings.getState();
+    const o =
+      mode === 'press'
+        ? pressSpot(hand, spot, autoRound)
+        : mode === 'down'
+          ? takeDownSpot(hand, spot)
+          : mode === 'buy' && spot.startsWith('place-')
+            ? buyNumber(hand, Number(spot.slice(6)), chip, autoRound)
+            : tapSpot(hand, spot, chip, autoRound, hop);
     if (o.ok) {
       feedback.haptic('light');
       feedback.sound('chip');
-      set((s) => ({ undoStack: o.undo ? [...s.undoStack, o.undo] : s.undoStack, v: s.v + 1 }));
+      set((s) => ({ undoStack: [...s.undoStack, ...undosOf(o)], v: s.v + 1 }));
       if (o.note) toast(o.note);
     } else if (o.error) {
       feedback.haptic('warning');
@@ -237,7 +260,7 @@ export const useLive = create<LiveState>((set, get) => ({
     if (r && typeof r === 'object') {
       if (!r.ok && r.error) toast(r.error, 'error');
       if (r.ok && r.note) toast(r.note);
-      if (r.ok && r.undo) set((s) => ({ undoStack: [...s.undoStack, r.undo!] }));
+      if (r.ok) set((s) => ({ undoStack: [...s.undoStack, ...undosOf(r)] }));
       if (r.ok) feedback.haptic('light');
     }
     get().bump();
@@ -304,6 +327,9 @@ export const useLive = create<LiveState>((set, get) => ({
     const mine = h ? (rec.seats[h.id]?.roll ?? 0) : 0;
     feedback.haptic(mine > 0 ? 'success' : 'medium');
     if (mine > 0) feedback.sound('win');
+    for (const e of h?.lastEvents ?? [])
+      if (e.result === 'win' && isBonus(e.bet.type))
+        toast(`${BET_INFO[e.bet.type].label} pays $${e.profit.toLocaleString('en-US')}!`);
     set((st) => ({
       rolling: false,
       last: rec,

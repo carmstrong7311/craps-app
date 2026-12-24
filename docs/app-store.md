@@ -114,7 +114,7 @@ won't load). Required sizes: **iPhone 6.9"** and **iPad 13"**; Apple scales down
 | 6   | iPhone 6.9"             | Portrait    | Strategy Lab histogram + stats table                           | "Simulate thousands of sessions"       |
 | 7   | iPhone 6.9"             | Portrait    | Fan chart                                                      | "How strategies spread out over time"  |
 | 8   | iPhone 6.9"             | Portrait    | History → replay                                               | "Replay any session roll by roll"      |
-| 9   | iPad 13" (2752×2064)    | Landscape   | Table with side panel (leaderboard + chart)                    | same as 1–2                            |
+| 9   | iPad 13" (2752×2064)    | Landscape   | Session analytics (leaderboard, chart, results by bet)         | same as 1–2                            |
 | 10  | iPad 13"                | Landscape   | Strategy Lab                                                   | same as 6                              |
 
 Every screenshot with chips should keep the "For entertainment and education only…" footer or the "Play money"
@@ -185,7 +185,7 @@ whatever you answer here.
 >   content is limited to PG. Consent (UMP) and App Tracking Transparency are requested before any personalized ads.
 > - No account is needed. Everything works offline except ads.
 >
-> **How to try it:** open _Live Table_ → _Sit down_ → tap the Pass Line to bet → _Roll_. Use _+ Add player_ to seat
+> **How to try it:** open _Live Table_ → _Sit down_ → tap the Pass Line to bet → tap the dice. Use _Analytics_ → _+ Add player_ to seat
 > AI players. Long-press (or right-click) any bet for options. _Strategy Lab_ runs simulations; _History_ replays
 > finished sessions.
 >

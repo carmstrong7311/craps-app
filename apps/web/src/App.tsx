@@ -1,4 +1,5 @@
 import { LabScreen } from './lab/LabScreen';
+import { useLive } from './live/liveStore';
 import { LiveTableScreen } from './live/LiveTableScreen';
 import { Toasts } from './components/Toasts';
 import { Welcome } from './components/Welcome';
@@ -15,25 +16,29 @@ const TABS: { id: Screen; label: string; icon: string }[] = [
 
 export function App() {
   const { screen, go } = useNav();
+  // A session in progress takes the whole screen; its menu links back to the other tabs.
+  const playing = useLive((s) => !!s.table && !s.ended) && screen === 'table';
   return (
-    <div className="app">
-      <nav className="tabbar" aria-label="Main">
-        <div className="brand display">Craps Lab</div>
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            className="tab"
-            aria-current={screen === t.id ? 'page' : undefined}
-            onClick={() => go(t.id)}
-            data-testid={`tab-${t.id}`}
-          >
-            <span aria-hidden className="tab-icon">
-              {t.icon}
-            </span>
-            <span>{t.label}</span>
-          </button>
-        ))}
-      </nav>
+    <div className={playing ? 'app playing' : 'app'}>
+      {!playing && (
+        <nav className="tabbar" aria-label="Main">
+          <div className="brand display">Craps Lab</div>
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              className="tab"
+              aria-current={screen === t.id ? 'page' : undefined}
+              onClick={() => go(t.id)}
+              data-testid={`tab-${t.id}`}
+            >
+              <span aria-hidden className="tab-icon">
+                {t.icon}
+              </span>
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
       <main className="main">
         {screen === 'lab' && <LabScreen />}
         {screen === 'table' && <LiveTableScreen />}
