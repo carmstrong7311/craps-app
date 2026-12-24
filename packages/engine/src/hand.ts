@@ -1,7 +1,19 @@
 import { ODDS_TYPES, PROP_MIN_TYPES, PROP_PAY, TABLE_MIN_TYPES } from './catalog';
 import { SeededDice, type DiceSource } from './dice';
 import { commission, DEFAULT_RULES, oddsMultiple, tableMaxOf, withDefaults, type TableRules } from './rules';
-import { BOX, HARD_PAY, isBox, LAY_PAY, ODDS_PAY, PLACE_PAY, r2, UNIT } from './tables';
+import {
+  BONUS_NUMBERS,
+  BONUS_PAY,
+  BOX,
+  HARD_PAY,
+  isBonus,
+  isBox,
+  LAY_PAY,
+  ODDS_PAY,
+  PLACE_PAY,
+  r2,
+  UNIT,
+} from './tables';
 import type { Bet, BetEvent, BetOpts, BetType, HandView, Phase, RollInfo } from './types';
 
 export type BetErrorCode =
@@ -42,10 +54,13 @@ export interface HandOptions {
   /** Start mid-shooter (a seat joining while a point is on). */
   phase?: Phase;
   point?: number | null;
+  /** Totals already rolled since the last 7 (bonus bets). */
+  hits?: Iterable<number>;
 }
 
 const fmt = (n: number) => '$' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toFixed(2));
 const EPS = 1e-9;
+const BONUS_LOCKED = 'Bonus bets are made before the first roll after a 7.';
 
 /** Legal unit for a bet type and number, used in strict mode and when scaling. */
 export function betUnit(type: BetType, num?: number | null): number {
@@ -71,6 +86,8 @@ export function betUnit(type: BetType, num?: number | null): number {
  *   resolves while they are off they are returned with a `push` event.
  * - Don't-come odds always work.
  * - One-roll propositions always work.
+ * - Bonus bets (small/tall/all) are made before the first roll after a 7, stay
+ *   up until they win or any 7 rolls, and always work.
  */
 export class Hand implements HandView {
   bankroll: number;
@@ -83,6 +100,8 @@ export class Hand implements HandView {
   handle = 0;
   pnl = 0;
   last: RollInfo | null = null;
+  /** Distinct totals rolled since the last 7 (bonus bet progress). */
+  readonly hits: Set<number>;
   justEstablished = false;
   justMadePoint = false;
   sevenOut = false;
@@ -103,6 +122,7 @@ export class Hand implements HandView {
     this.dice = typeof dice === 'function' ? SeededDice.fromRng(dice) : dice;
     this.rules = opts.rules ? withDefaults(opts.rules) : DEFAULT_RULES;
     this.strictUnits = opts.strictUnits ?? false;
+    this.hits = new Set(opts.hits);
     if (opts.phase === 'point' && opts.point != null) {
       this.phase = 'point';
       this.point = opts.point;
@@ -142,6 +162,11 @@ export class Hand implements HandView {
           return err('bad-number', 'Pick a dice combination to hop.');
         break;
       }
+      case 'small':
+      case 'tall':
+      case 'all':
+        if (this.hits.size) return err('wrong-phase', BONUS_LOCKED);
+        break;
       case 'pass':
       case 'dontpass':
         if (this.phase !== 'comeout')
@@ -248,6 +273,7 @@ export class Hand implements HandView {
     });
     if (!b.live) return err('not-live', 'That bet is no longer on the table.');
     if (!Number.isFinite(add) || r2(add) <= 0) return err('invalid-amount', 'Amount must be positive.');
+    if (isBonus(b.type) && this.hits.size) return err('contract', BONUS_LOCKED);
     add = r2(add);
     const total = r2(b.amount + add);
     const max = tableMaxOf(this.rules);
@@ -301,6 +327,12 @@ export class Hand implements HandView {
         ...base,
         code: 'contract',
         message: 'A Come bet that has moved to a number is a contract bet and cannot be taken down.',
+      };
+    if (isBonus(b.type) && this.hits.size)
+      return {
+        ...base,
+        code: 'contract',
+        message: 'A bonus bet stays up until it wins or a 7 rolls once the first number has hit.',
       };
     return null;
   }
@@ -469,6 +501,8 @@ export class Hand implements HandView {
     this.sevenOut = false;
     const co = this.phase === 'comeout';
     const craps = s === 2 || s === 3 || s === 12;
+    if (s === 7) this.hits.clear();
+    else this.hits.add(s);
     for (const b of this.bets) {
       if (!b.live) continue;
       switch (b.type) {
@@ -631,6 +665,13 @@ export class Hand implements HandView {
             if (d1 === d2) this.res(b, 'win', b.amount * HARD_PAY[b.num], true);
             else this.res(b, 'lose');
           }
+          break;
+        case 'small':
+        case 'tall':
+        case 'all':
+          if (s === 7) this.res(b, 'lose');
+          else if (BONUS_NUMBERS[b.type].every((n) => this.hits.has(n)))
+            this.res(b, 'win', b.amount * BONUS_PAY[b.type]);
           break;
       }
     }

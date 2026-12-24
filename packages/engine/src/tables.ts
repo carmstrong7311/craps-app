@@ -32,6 +32,16 @@ export const LAY_PAY: Readonly<Record<number, number>> = {
 };
 /** Hardway payouts (to 1). */
 export const HARD_PAY: Readonly<Record<number, number>> = { 4: 7, 6: 9, 8: 9, 10: 7 };
+/** Bonus bets: the totals that must all roll before a 7. */
+export const BONUS_NUMBERS = {
+  small: [2, 3, 4, 5, 6],
+  tall: [8, 9, 10, 11, 12],
+  all: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12],
+} as const;
+export type BonusType = keyof typeof BONUS_NUMBERS;
+/** Bonus payouts (to 1): 35 for 1 on Small and Tall, 176 for 1 on All. */
+export const BONUS_PAY: Readonly<Record<BonusType, number>> = { small: 34, tall: 34, all: 175 };
+export const isBonus = (t: string): t is BonusType => t === 'small' || t === 'tall' || t === 'all';
 /** Legal place-bet units. */
 export const UNIT: Readonly<Record<number, number>> = { 4: 5, 5: 5, 6: 6, 8: 6, 9: 5, 10: 5 };
 /** Sister numbers. */

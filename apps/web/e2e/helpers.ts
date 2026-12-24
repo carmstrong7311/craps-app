@@ -22,9 +22,20 @@ export async function roll(page: Page) {
 }
 
 export async function addPlayer(page: Page, strategyId: string, search: string) {
+  await page.getByTestId('analytics-btn').click();
   await page.getByTestId('add-player-btn').click();
   await page.getByTestId('strategy-search').fill(search);
   await page.getByTestId(`strategy-${strategyId}`).click();
   await page.getByTestId('add-player-confirm').click();
   await expect(page.getByTestId('add-player')).toBeHidden();
+  await page.getByTestId('back-to-table').click();
+}
+
+/** Tap a betting area on its lettering (areas like the Pass Line wrap round others). */
+export const spot = (page: Page, id: string) => page.locator(`[data-spot=${id}] .spot-label`).first();
+
+/** Run a table-menu action such as "end-session". */
+export async function menu(page: Page, id: string) {
+  await page.getByTestId('table-menu-btn').click();
+  await page.getByTestId(id).click();
 }

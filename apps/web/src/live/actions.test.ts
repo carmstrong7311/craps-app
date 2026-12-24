@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { ScriptedDice, Table, type TableRules } from '@craps/engine';
-import { applyRebet, clearAll, fullPress, maxOdds, pressOne, rebetSnapshot, tapSpot, undo } from './actions';
+import {
+  applyRebet,
+  buyNumber,
+  clearAll,
+  fullPress,
+  maxOdds,
+  oddsOnEverything,
+  placeAcross,
+  pressOne,
+  pressSpot,
+  rebetSnapshot,
+  takeDownSpot,
+  tapSpot,
+  toggleWorking,
+  undo,
+} from './actions';
 
 function setup(rolls: [number, number][] = [], rules: Partial<TableRules> = {}) {
   const table = new Table({ dice: new ScriptedDice(rolls), rules });
@@ -92,5 +107,94 @@ describe('rebet', () => {
     const r = applyRebet(hand(), snap);
     expect(r.failed).toEqual([]);
     expect(r.placed.map((u) => u.bet.type)).toEqual(['pass']);
+  });
+});
+
+describe('table buttons', () => {
+  const amounts = (h: { live(): { type: string; num?: number | null; amount: number }[] }) =>
+    h.live().map((b) => `${b.type}${b.num ?? ''}:${b.amount}`);
+
+  it('across covers every open number, skips the point, and undoes completely', () => {
+    const { table, hand } = setup([[2, 2]]);
+    tapSpot(hand(), 'pass', 25, false);
+    table.roll();
+    const r = placeAcross(hand(), 25);
+    expect(amounts(hand())).toEqual([
+      'pass:25',
+      'place5:25',
+      'place6:30',
+      'place8:30',
+      'place9:25',
+      'place10:25',
+    ]);
+    expect(placeAcross(hand(), 25).ok).toBe(false);
+    [...r.undos!].reverse().forEach((u) => undo(hand(), u));
+    expect(hand().bankroll).toBe(975);
+  });
+
+  it('odds fills every line and come bet to the limit', () => {
+    const { table, hand } = setup([[2, 2], [2, 3]]); // prettier-ignore
+    expect(oddsOnEverything(hand()).ok).toBe(false);
+    tapSpot(hand(), 'pass', 25, false);
+    table.roll();
+    tapSpot(hand(), 'come', 25, false);
+    table.roll();
+    expect(oddsOnEverything(hand()).undos).toHaveLength(2);
+    expect(amounts(hand())).toContain('comeodds5:100');
+    expect(hand().live((b) => b.type === 'passodds')[0]!.amount).toBe(75);
+  });
+
+  it('buy makes, converts and adds to buy bets', () => {
+    const { hand } = setup();
+    tapSpot(hand(), 'place-4', 25, false);
+    expect(buyNumber(hand(), 4, 25, true).ok).toBe(true);
+    buyNumber(hand(), 4, 25, true);
+    buyNumber(hand(), 10, 5, true); // rounded up to the table minimum
+    expect(amounts(hand())).toEqual(['buy4:50', 'buy10:25']);
+  });
+
+  it('press doubles, down picks up, and both respect contract bets', () => {
+    const { table, hand } = setup([[2, 2]]);
+    tapSpot(hand(), 'pass', 25, false);
+    tapSpot(hand(), 'place-9', 25, false);
+    expect(pressSpot(hand(), 'place-9', true).ok).toBe(true);
+    table.roll();
+    expect(amounts(hand())).toEqual(['pass:25', 'place9:50']);
+    expect(pressSpot(hand(), 'pass', true).ok).toBe(false);
+    expect(takeDownSpot(hand(), 'pass').error).toMatch(/contract/);
+    expect(takeDownSpot(hand(), 'place-9').ok).toBe(true);
+    expect(amounts(hand())).toEqual(['pass:25']);
+  });
+
+  it('on/off flips number bets together', () => {
+    const { hand } = setup();
+    expect(toggleWorking(hand()).ok).toBe(false);
+    tapSpot(hand(), 'place-9', 25, false);
+    tapSpot(hand(), 'hard-8', 5, false);
+    toggleWorking(hand());
+    expect(
+      hand()
+        .live()
+        .every((b) => b.working),
+    ).toBe(true);
+    toggleWorking(hand());
+    expect(
+      hand()
+        .live()
+        .some((b) => b.working),
+    ).toBe(false);
+  });
+
+  it('rebet leaves bonus bets out until the next 7', () => {
+    const { table, hand } = setup([[4, 4], [3, 4]]); // prettier-ignore
+    tapSpot(hand(), 'small', 5, false);
+    const snap = rebetSnapshot(hand());
+    table.roll();
+    hand()
+      .live()
+      .forEach((b) => hand().takeDown(b));
+    expect(applyRebet(hand(), snap)).toEqual({ placed: [], failed: [] });
+    table.roll();
+    expect(applyRebet(hand(), snap).placed).toHaveLength(1);
   });
 });

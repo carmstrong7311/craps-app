@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { addPlayer, open, roll, sitDown } from './helpers';
+import { addPlayer, menu, open, roll, sitDown, spot } from './helpers';
 
 test('sessions are saved on device, replayable, exportable and clearable', async ({ page }) => {
   await sitDown(page, 7);
   await addPlayer(page, 'iron_cross', 'iron');
   await page.getByTestId('chip-25').click();
-  await page.locator('[data-spot=pass]').click();
+  await spot(page, 'pass').click();
   for (let i = 0; i < 5; i++) await roll(page);
-  await page.getByTestId('end-session').click();
+  await menu(page, 'end-session');
   await page.getByTestId('summary-back').click();
 
   // Survives a reload: history and wallet come back from IndexedDB.
